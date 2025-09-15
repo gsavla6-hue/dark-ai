@@ -1,0 +1,16 @@
+# Core engine (proprietary — not in this repo)
+engine/
+core/
+models/
+weights/
+*.model
+*.bin
+*.safetensors
+secrets/
+.env
+*.key
+config/private/
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/
