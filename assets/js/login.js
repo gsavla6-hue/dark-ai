@@ -1,35 +1,20 @@
 "use strict";
-/* DARK AI unified login: Demo / Premium / Admin.
-   Passwords are sent once over HTTPS to the license server, which
-   stores only a scrypt hash + random salt. Passwords are never
-   stored, logged or kept in browser storage by this page; fields
-   are cleared immediately after submit. */
+/* DARK AI single login. One identifier + password for everyone;
+   permissions come from the server: admin username -> /admin/login
+   (all features), email -> /auth/login (Demo/Premium plan).
+   Passwords are sent once over HTTPS, stored server-side only as
+   scrypt hashes, never stored/logged in the browser; fields are
+   cleared immediately after submit. */
 const SERVER = "https://dark-ai-license.onrender.com";
+const ADMIN_USERNAME = "jahnaviG".toLowerCase();
 const DEMO_DURATION_MS = 24 * 60 * 60 * 1000;
 const $ = (id) => document.getElementById(id);
-let activeTab = "demo"; // demo | paid | admin
 
 function setStatus(id, msg, kind) {
   const el = $(id);
   el.textContent = msg || "";
   el.className = "status" + (kind ? " " + kind : "");
 }
-function selectTab(tab) {
-  activeTab = tab;
-  ["demo", "paid", "admin"].forEach((t) => {
-    $("tab-" + t).setAttribute("aria-selected", t === tab ? "true" : "false");
-  });
-  $("userPanel").classList.toggle("hidden", tab === "admin");
-  $("adminPanel").classList.toggle("hidden", tab !== "admin");
-  $("loginBtn").textContent = tab === "demo" ? "🎟️ Login to Demo" : "💎 Login to Premium";
-  if (location.hash !== "#" + tab) history.replaceState(null, "", "#" + tab);
-}
-["demo", "paid", "admin"].forEach((t) =>
-  $("tab-" + t).addEventListener("click", () => selectTab(t)));
-const startTab = (location.hash || "").replace("#", "");
-selectTab(["demo", "paid", "admin"].includes(startTab) ? startTab : "demo");
-
-/* Show/hide password toggles */
 document.querySelectorAll("[data-toggle]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const input = $(btn.getAttribute("data-toggle"));
@@ -38,6 +23,10 @@ document.querySelectorAll("[data-toggle]").forEach((btn) => {
     btn.textContent = show ? "Hide" : "Show";
     input.focus();
   });
+});
+$("toggleRegister").addEventListener("click", (ev) => {
+  ev.preventDefault();
+  $("registerBox").classList.toggle("hidden");
 });
 
 async function postJson(path, body) {
@@ -53,20 +42,22 @@ async function postJson(path, body) {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.valid === false) {
-    throw new Error(data.error || ("Login failed (" + res.status + ")."));
+    throw new Error(data.error || "Invalid login. Please check and try again.");
   }
   return data;
 }
 
-/* Store plan + signed session key exactly like the main site expects,
-   then enter the app. Demo use-count is preserved across logins for
-   the same demo expiry. */
-function enterApp(data) {
-  localStorage.setItem("darkai_plan", data.plan);
+/* Store plan + signed session key like the dashboard expects, then enter. */
+function enterDashboard(data, isAdmin) {
+  localStorage.setItem("darkai_plan", isAdmin ? "paid" : data.plan);
   localStorage.setItem("darkai_license_key", data.licenseKey);
   localStorage.setItem("darkai_license_expires_at", data.expiresAt || "");
   localStorage.removeItem("darkai_owner_preview");
-  if (data.plan === "demo") {
+  if (isAdmin) {
+    sessionStorage.setItem("darkai_admin_key", data.licenseKey);
+    localStorage.removeItem("darkai_demo");
+  } else if (data.plan === "demo") {
+    sessionStorage.removeItem("darkai_admin_key");
     const expiry = Date.parse(data.expiresAt || "") || (Date.now() + DEMO_DURATION_MS);
     let count = 0;
     try {
@@ -77,29 +68,31 @@ function enterApp(data) {
       activatedAt: expiry - DEMO_DURATION_MS, expiresAt: expiry, count
     }));
   } else {
+    sessionStorage.removeItem("darkai_admin_key");
     localStorage.removeItem("darkai_demo");
   }
-  location.href = "./";
-}
-function checkTabPlan(data) {
-  if (data.plan !== activeTab) {
-    throw new Error("This account is " + (data.plan === "demo" ? "Demo" : "Premium") +
-      " — please use the " + (data.plan === "demo" ? "🎟️ Demo" : "💎 Premium") + " tab to login.");
-  }
+  location.href = "dashboard.html";
 }
 
 $("loginForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const btn = $("loginBtn"); btn.disabled = true;
-  const email = $("loginEmail").value.trim();
-  const password = $("loginPassword").value;
-  $("loginPassword").value = "";
+  const identifier = $("identifier").value.trim();
+  const password = $("password").value;
+  $("password").value = "";
   setStatus("loginStatus", "Logging in… first attempt may take ~50s while the free server wakes up.");
   try {
-    const data = await postJson("/auth/login", { email, password });
-    checkTabPlan(data);
-    setStatus("loginStatus", "Welcome back ✅ Opening DARK AI…", "ok");
-    enterApp(data);
+    if (identifier.toLowerCase() === ADMIN_USERNAME) {
+      const data = await postJson("/admin/login", { username: identifier, password });
+      if (!data.licenseKey) throw new Error("Invalid login. Please check and try again.");
+      setStatus("loginStatus", "Welcome back 👑 Opening dashboard…", "ok");
+      enterDashboard(data, true);
+    } else {
+      const data = await postJson("/auth/login", { email: identifier, password });
+      if (!data.licenseKey) throw new Error("Invalid login. Please check and try again.");
+      setStatus("loginStatus", "Welcome back ✅ Opening dashboard…", "ok");
+      enterDashboard(data, false);
+    }
   } catch (e) {
     setStatus("loginStatus", e.message, "err");
     btn.disabled = false;
@@ -124,38 +117,11 @@ $("registerForm").addEventListener("submit", async (ev) => {
   setStatus("registerStatus", "Creating your account… first attempt may take ~50s while the free server wakes up.");
   try {
     const data = await postJson("/auth/register", { email, password, licenseKey });
-    checkTabPlan(data);
     $("registerKey").value = "";
-    setStatus("registerStatus", "Account created ✅ Opening DARK AI…", "ok");
-    enterApp(data);
+    setStatus("registerStatus", "Account created ✅ Opening dashboard…", "ok");
+    enterDashboard(data, false);
   } catch (e) {
     setStatus("registerStatus", e.message, "err");
-    btn.disabled = false;
-  }
-});
-
-$("adminLoginForm").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const btn = $("adminLoginBtn"); btn.disabled = true;
-  const username = $("adminUsername").value.trim();
-  const password = $("adminPassword").value;
-  $("adminPassword").value = "";
-  setStatus("adminStatus", "Logging in… first attempt may take ~50s while the free server wakes up.");
-  try {
-    const data = await postJson("/admin/login", { username, password });
-    if (!data.licenseKey) throw new Error("Admin login failed.");
-    /* Admin Console reads the key from sessionStorage; main site gets
-       full Paid features via localStorage like its own admin form. */
-    sessionStorage.setItem("darkai_admin_key", data.licenseKey);
-    localStorage.setItem("darkai_plan", "paid");
-    localStorage.setItem("darkai_license_key", data.licenseKey);
-    localStorage.setItem("darkai_license_expires_at", data.expiresAt || "");
-    localStorage.removeItem("darkai_owner_preview");
-    localStorage.removeItem("darkai_demo");
-    setStatus("adminStatus", "Welcome back, owner 👑 Opening Admin Console…", "ok");
-    location.href = "admin.html";
-  } catch (e) {
-    setStatus("adminStatus", e.message, "err");
     btn.disabled = false;
   }
 });
