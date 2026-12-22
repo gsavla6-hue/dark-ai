@@ -2010,6 +2010,27 @@ $("activateForm").addEventListener("submit", async (e) => {
   }
   refreshPlanUI();
 });
+$("adminLoginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const status = $("adminLoginStatus");
+  if (!LICENSE_VALIDATE_URL) { status.textContent = "Admin login server is not configured yet — it unlocks once the license server URL is set."; return; }
+  const base = LICENSE_VALIDATE_URL.replace(/\/license\/validate\/?$/, "");
+  try {
+    const res = await fetch(base + "/admin/login", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: $("adminUsername").value.trim(), password: $("adminPassword").value }) });
+    $("adminPassword").value = "";
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.licenseKey) throw new Error(data.error || ("Admin login failed (" + res.status + ")."));
+    localStorage.setItem("darkai_plan", "paid");
+    localStorage.setItem("darkai_license_key", data.licenseKey);
+    localStorage.setItem("darkai_license_expires_at", data.expiresAt || "");
+    localStorage.removeItem("darkai_owner_preview");
+    localStorage.removeItem("darkai_demo");
+    status.textContent = "👑 Admin login successful — full Paid features unlocked until " + (data.expiresAt || "expiry") + ".";
+  } catch (err) { status.textContent = err.message; }
+  refreshPlanUI();
+});
 $("deactivateBtn").addEventListener("click", () => {
   localStorage.setItem("darkai_plan", "none");
   localStorage.removeItem("darkai_owner_preview");

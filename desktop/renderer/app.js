@@ -392,6 +392,12 @@ $("activate").onclick = async () => {
   $("licenseStatus").textContent = r.message || r.error;
   if (r.state) applyState(r.state);
 };
+$("adminLogin").onclick = async () => {
+  const r = await api.adminLogin($("adminUsername").value, $("adminPassword").value);
+  $("adminPassword").value = "";
+  $("licenseStatus").textContent = r.message || r.error;
+  if (r.state) applyState(r.state);
+};
 $("deactivate").onclick = async () => { const r = await api.deactivateLicense(); if (r.state) applyState(r.state); $("licenseStatus").textContent = "Deactivated. Chat and tools are locked. " + LOCK_TEXT; };
 $("copyPaypal").onclick = async () => {
   await api.copyText(PAYPAL_EMAIL);

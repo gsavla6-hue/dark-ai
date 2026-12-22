@@ -19,6 +19,8 @@ async function main() {
     port: 0, host: "127.0.0.1",
     licenseSecret: "test-license-secret-at-least-32-chars-long!!",
     adminToken: "test-admin-token-at-least-24-chars",
+    adminUsername: "JahnaviG",
+    adminPassword: "dummy-test-password-only",
     dataFile: path.join(dir, "licenses.json"),
     allowedOrigins: ["https://gsavla6-hue.github.io"],
     downloadUrls: { desktop: "https://private.example.test/dark-ai-desktop.exe?sig=test", mcp: "" },
@@ -129,6 +131,19 @@ async function main() {
       headers: { Origin: "https://gsavla6-hue.github.io", "Access-Control-Request-Method": "POST" } });
     ok("CORS preflight allows Pages origin", r.status === 204 &&
       r.headers.get("access-control-allow-origin") === "https://gsavla6-hue.github.io");
+
+    // admin login: wrong password, wrong user, success -> paid key validates
+    r = await post("/admin/login", { username: "JahnaviG", password: "wrong" });
+    ok("admin login wrong password -> 401", r.status === 401 && r.json.valid === false);
+    r = await post("/admin/login", { username: "nobody", password: "dummy-test-password-only" });
+    ok("admin login wrong username -> 401", r.status === 401);
+    r = await post("/admin/login", { username: "JahnaviG", password: "dummy-test-password-only" });
+    ok("admin login ok -> paid key", r.status === 200 && r.json.valid === true && r.json.plan === "paid" && !!r.json.licenseKey);
+    const adminKey = r.json.licenseKey;
+    r = await post("/license/validate", { licenseKey: adminKey });
+    ok("admin key validates as paid", r.status === 200 && r.json.plan === "paid" && r.json.maxUses === 100000);
+    r = await post("/download/token", { licenseKey: adminKey, file: "desktop" });
+    ok("admin key gets paid download token", r.status === 200 && r.json.plan === "paid");
 
     console.log("\n" + passed + " passed, 0 failed");
   } finally {

@@ -34,6 +34,7 @@ revocation, duplicate-transaction checks and the admin list.
 | `GET /download/:file?token=...` | token | Verifies token + Paid + not revoked/expired → `302` to the private URL in env, or streams from `DOWNLOAD_DIR` |
 | `GET /download` | — | Buyer page: paste Paid key, choose file (POST, key never in URL) |
 | `POST /download` | license | Form/JSON `{ licenseKey, file }` → file/redirect directly |
+| `POST /admin/login` | `ADMIN_USERNAME` + `ADMIN_PASSWORD` env | `{ username, password }` → signed Paid license key (31 days, full features). Fail-closed `503` if `ADMIN_PASSWORD` unset; rate-limited; credentials never logged. Password lives only in host secret env, never in git |
 | `POST /admin/issue` | Bearer `ADMIN_TOKEN` | `{ email, plan, paypalTxnId, amountUsd }` → `201 { licenseKey, plan, expiresAt, jti, activationEmail }`. Amount must match plan ($10/$100) unless `overrideAmount:true`; duplicate txn → `409` unless `allowDuplicateTxn:true` |
 | `POST /admin/revoke` | Bearer | `{ jti }` or `{ licenseKey }` |
 | `GET /admin/licenses` | Bearer | List records (no keys/secrets) |

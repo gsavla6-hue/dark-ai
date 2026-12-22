@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld("darkai", {
   sendChat: (req) => ipcRenderer.invoke("chat:send", req),
   onChatChunk: (cb) => ipcRenderer.on("chat:chunk", (_e, data) => cb(data)),
   activateLicense: (key) => ipcRenderer.invoke("license:activate", key),
+  adminLogin: (username, password) => ipcRenderer.invoke("license:admin-login", username, password),
   deactivateLicense: () => ipcRenderer.invoke("license:deactivate"),
   chooseWorkspace: () => ipcRenderer.invoke("workspace:choose"),
   listWorkspace: () => ipcRenderer.invoke("workspace:list"),

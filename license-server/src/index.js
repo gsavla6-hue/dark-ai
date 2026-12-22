@@ -60,6 +60,8 @@ function configFromEnv(env) {
     host: env.HOST || "0.0.0.0",
     licenseSecret: env.LICENSE_SECRET || "",
     adminToken: env.ADMIN_TOKEN || "",
+    adminUsername: env.ADMIN_USERNAME || "JahnaviG",
+    adminPassword: env.ADMIN_PASSWORD || "", // secret env only; never in git/logs
     dataFile: env.DATA_FILE || path.join(__dirname, "..", "data", "licenses.json"),
     allowedOrigins: (env.ALLOWED_ORIGINS || "https://gsavla6-hue.github.io")
       .split(",").map((s) => s.trim()).filter(Boolean),
@@ -406,6 +408,27 @@ function createServer(cfg) {
         const record = store.licenses.find((l) => l.jti === payload.jti);
         if (record && record.revoked) return send(res, 403, { valid: false, error: "License revoked. Contact " + SUPPORT_EMAIL + "." });
         return serveDownload(req, res, file, payload);
+      }
+
+      /* Owner admin login: username/password checked server-side against
+         ADMIN_USERNAME / ADMIN_PASSWORD env vars (password is a Render
+         secret, never in code). Fail closed when ADMIN_PASSWORD is unset.
+         On success returns a signed Paid key (31 days) so existing
+         web/desktop/MCP validation unlocks full features. Credentials
+         are never logged. */
+      if (req.method === "POST" && route === "/admin/login") {
+        if (rateLimited(req, "admin-login")) return send(res, 429, { valid: false, error: "Too many login attempts. Try again in a minute." });
+        if (!cfg.adminPassword) return send(res, 503, { valid: false, error: "Admin login is not configured on the server yet (ADMIN_PASSWORD env var missing)." });
+        const body = await readBody(req);
+        const userOk = timingSafeStringEqual(String(body.username || ""), cfg.adminUsername);
+        const passOk = timingSafeStringEqual(String(body.password || ""), cfg.adminPassword);
+        if (!userOk || !passOk) return send(res, 401, { valid: false, error: "Invalid admin username or password." });
+        const now = cfg.now();
+        const payload = { sub: emailHash("admin"), plan: "paid", iat: now, exp: now + PAID_DURATION_MS,
+          jti: crypto.randomUUID(), maxUses: 100000, admin: true };
+        const licenseKey = signToken(cfg.licenseSecret, "DARKAI", payload);
+        return send(res, 200, { valid: true, plan: "paid", admin: true, licenseKey,
+          expiresAt: new Date(payload.exp).toISOString(), maxUses: payload.maxUses });
       }
 
       if (route.startsWith("/admin/")) {

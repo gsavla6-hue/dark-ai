@@ -584,6 +584,31 @@ ipcMain.handle("license:activate", async (_e, key) => {
     return { ok: false, error: "License not accepted by server (" + r.status + "). Check the key or contact " + SUPPORT_EMAIL + "." };
   } catch (e) { return { ok: false, error: "Could not reach license server: " + (e && e.message ? e.message : e) }; }
 });
+/* Owner admin login: credentials go only to the configured license
+   server (POST /admin/login), which checks them against its secret env
+   vars and returns a signed Paid key. Password is never stored/logged. */
+ipcMain.handle("license:admin-login", async (_e, username, password) => {
+  const base = store.settings.backendUrl;
+  if (!base) return { ok: false, error: "Set the Dark AI server URL in Settings first, then use Admin login." };
+  try {
+    const r = await fetchJson(base.replace(/\/$/, "") + "/admin/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: String(username || "").trim(), password: String(password || "") })
+    }, 30000);
+    if (r.ok && r.json && r.json.valid && r.json.plan === "paid" && r.json.licenseKey) {
+      const now = Date.now();
+      const serverExpiry = expiryMs(r.json.expiresAt);
+      store.plan = "paid";
+      store.licenseActivatedAt = new Date(now).toISOString();
+      store.licenseExpiresAt = serverExpiry === null ? null : new Date(serverExpiry).toISOString();
+      setSecret("licenseKey", r.json.licenseKey); saveStore();
+      return { ok: true, plan: "paid", state: publicState(),
+        message: "👑 Admin login successful — full Paid features unlocked" +
+          (store.licenseExpiresAt ? " until " + new Date(store.licenseExpiresAt).toLocaleString() : "") + "." };
+    }
+    return { ok: false, error: (r.json && r.json.error) || ("Admin login failed (" + r.status + ").") };
+  } catch (e) { return { ok: false, error: "Could not reach license server: " + (e && e.message ? e.message : e) }; }
+});
 ipcMain.handle("license:deactivate", () => {
   store.plan = "none"; store.licenseExpiresAt = null; store.licenseActivatedAt = null;
   store.demo = { activatedAt: null, expiresAt: null, used: 0, templateKind: null };

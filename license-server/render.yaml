@@ -17,6 +17,10 @@ services:
         sync: false
       - key: ADMIN_TOKEN
         sync: false
+      - key: ADMIN_USERNAME
+        value: JahnaviG
+      - key: ADMIN_PASSWORD
+        sync: false # owner sets in Render only; never commit
       - key: PUBLIC_BASE_URL
         sync: false # e.g. https://dark-ai-license.onrender.com
       - key: ALLOWED_ORIGINS
