@@ -34,17 +34,17 @@
 |  | 🎟️ Demo | 💎 Full Paid |
 |---|---|---|
 | **Price** | **$10 one-time** | **$100/month** |
-| **Valid for** | **1 day only** — 24 hours from activation | Monthly, renews until cancelled |
+| **Valid for** | **1 day only** — 24 hours from license issue (activate immediately) | Monthly, renews until cancelled |
 | **Refund** | **No refund** | Cancel anytime; no refund for the current period unless law or the payment provider requires it |
 | **Chat** | Limited usage within the day | Full usage within fair-use / credit limits |
 | **AI models** | Limited demo brain / limited local model use | Live BYOK or backend models + offline local models |
 | **Tools** | Try the tools with limits; watermarked website preview | All tools unlocked |
 | **Downloads / exports** | **No file downloads or exports** — in-app use and watermarked previews only | **All downloads and exports unlocked:** desktop `.exe`, MCP `.exe`, website HTML, n8n JSON, mobile starter, QA report, plans and chat export |
-| **Desktop app (.exe)** | Private download link sent only after Demo payment is verified; in-app Demo use only | Private download link sent after payment verification; full access |
-| **MCP server** | Private download link sent only after Demo payment is verified; limited in-client Demo calls, no exports/file writes | Private download link sent after payment verification; full MCP tools and exports |
+| **Desktop app (.exe)** | **No download** — Demo is web in-app use only | Download from the license server download page with your Paid key, after payment verification |
+| **MCP server** | **No download** — MCP `.exe` is Paid only | Download from the license server download page with your Paid key; full MCP tools and exports |
 | **Memory / files / voice** | Limited | Full, subject to browser/device support |
 
-> ⚠️ **Please read before paying:** The Demo is **$10 for 1 day only and is non-refundable**, even if you use it for only a few minutes. The 24-hour clock starts when your demo access is activated. If you need more time, buy Full Paid.
+> ⚠️ **Please read before paying:** The Demo is **$10 for 1 day only and is non-refundable**, even if you use it for only a few minutes. The 24-hour clock starts when your Demo license key is issued, so activate immediately when you receive it. If you need more time, buy Full Paid.
 
 ### Which plan should I choose?
 
@@ -85,7 +85,7 @@ Pay to this exact PayPal email:
    - PayPal transaction ID
    - Activation email (the email you want your license linked to)
    - What you will use first: Web / Desktop / MCP / Offline
-7. We verify the payment manually and only then email your **license / activation instructions and private download links** for the desktop `.exe` / MCP `.exe` included with your plan.
+7. We verify the payment manually and only then email your **signed license key** (`DARKAI.…`) with activation instructions. **Paid buyers** also get the license-server download page address: paste your Paid key there to download the desktop/MCP `.exe` (the download link it creates expires in 15 minutes; request a fresh one any time). **Demo has no downloads.**
 
 > 🔒 **No payment = no download.** There are no public DARK AI download links in this guide. Do not download DARK AI `.exe` files from public links, forwarded messages or unknown websites.
 
@@ -111,8 +111,8 @@ Automated checkout with **Paddle** (global USD payments) and **Razorpay** (India
 
 - [ ] Pay **$10 USD** to PayPal **`gsavla1234@gmail.com`**
 - [ ] Email receipt + transaction ID to **gsavla6@gmail.com**
-- [ ] Receive license / activation instructions and private download links **only after payment verification**
-- [ ] Activate immediately when you are ready to use it — your **24 hours** start at activation
+- [ ] Receive your signed Demo license key by email **only after payment verification** (Demo includes no `.exe` download)
+- [ ] Activate immediately in the web app — your **24 hours** start when the key is issued
 - [ ] Test chat, website builder, agent, QA and code tools inside the app; previews are watermarked
 - [ ] Remember: Demo has **no file downloads/exports** — upgrade to Full Paid to download websites, agents, reports, plans and chat exports
 
@@ -120,16 +120,17 @@ Automated checkout with **Paddle** (global USD payments) and **Razorpay** (India
 
 - [ ] Pay **$100 USD** to PayPal **`gsavla1234@gmail.com`**
 - [ ] Email receipt + transaction ID to **gsavla6@gmail.com**
-- [ ] Receive the private desktop `.exe` download link by email **after payment verification**, then download it
-- [ ] Install or run the portable exe; activate with your license
+- [ ] Receive your signed Paid license key + download page address by email **after payment verification**
+- [ ] Open the download page, paste your Paid key, download the desktop `.exe` (link expires in 15 minutes; request a fresh one any time)
+- [ ] Install or run the portable exe; set the Dark AI server URL from your activation email, then activate with your license key
 - [ ] Choose a workspace folder for generated files
 - [ ] Connect a model: offline Ollama, BYOK API key, or Dark AI backend when provided
 - [ ] Start chatting and using tools
 
 ### 🔌 MCP user — Claude Desktop / Cursor / VS Code
 
-- [ ] Buy Demo or Full Paid; receive your license and private MCP download link **only after payment verification**
-- [ ] Download `darkai-mcp.exe` from that private link (Demo: in-client use only, no exports/file writes; Full Paid: all tools/exports)
+- [ ] Buy Full Paid (MCP `.exe` download is Paid only; Demo is web in-app only); receive your signed license key + download page address **only after payment verification**
+- [ ] Download `darkai-mcp.exe` from the download page with your Paid key
 - [ ] Add the MCP config example from [Section 7](#7-using-the-mcp-server) to your client
 - [ ] Restart the client and check that DARK AI tools appear
 - [ ] Run the `darkai_status` tool to confirm plan and offline model status
@@ -146,31 +147,31 @@ Automated checkout with **Paddle** (global USD payments) and **Razorpay** (India
 
 ## 4. Activate your access
 
-After payment verification, you will receive license / activation instructions and any private download links for your plan by email. **Nothing is downloadable before payment.** Currently this delivery is manual by email; in Phase 2, downloads will use private, expiring signed URLs issued only to verified paying users.
+After payment verification, you will receive a **signed license key** (`DARKAI.…`) by email, issued by the DARK AI license server. **Nothing is downloadable before payment, and downloads are Paid only.** Paid buyers download the desktop/MCP `.exe` from the license-server download page in their activation email: paste the Paid key, choose the file, and the server creates a private download link that expires in 15 minutes. Demo keys activate web in-app use only and cannot download files.
 
 ### Web app
 
 1. Open <https://gsavla6-hue.github.io/dark-ai>
 2. Go to **Activate paid access**.
-3. Enter the access/license details exactly as sent to you.
+3. Paste your license key exactly as sent to you. The page validates it with the license server.
 4. Your plan badge should show **Demo** or **Paid**.
 
 ### Desktop app
 
 1. Open **DARK AI** on Windows.
-2. Open **License / Activation**.
-3. Enter your license key/details and activate.
+2. In **Settings**, set the Dark AI server URL from your activation email.
+3. Open **License / Activation**, paste your license key, and activate.
 4. Confirm the plan badge shows **Demo** or **Paid** and, for Demo, note your expiry time.
 
 ### MCP server
 
-Add your license key to the MCP client config environment as shown in [Section 7](#7-using-the-mcp-server). Restart the MCP client after changing config.
+Add `DARKAI_LICENSE_SERVER_URL` (from your activation email) and `DARKAI_LICENSE_KEY` (your key) to the MCP client config environment as shown in [Section 7](#7-using-the-mcp-server). Restart the MCP client after changing config.
 
 > 🔑 **Keep your license private.** Do not share, resell, post, or commit your license key to GitHub. Shared licenses may be deactivated.
 
 ### Demo expiry and upgrade
 
-- Demo access expires **24 hours after activation**.
+- Demo access expires **24 hours after the Demo key is issued** — activate immediately.
 - After expiry, chat and tools lock again. Demo does not include file downloads/exports, so upgrade to Full Paid if you need downloadable outputs.
 - To continue, pay for **Full Paid $100/month** and email your new transaction ID for upgrade activation.
 
@@ -220,12 +221,12 @@ Full Paid users may connect their own OpenAI-compatible API key in settings:
 
 ### Download and install
 
-1. Download DARK AI only from the **private download link emailed to you after payment verification**. There is no public customer download link; public GitHub artifacts/releases are an owner/build route, not the customer download route.
+1. Paid buyers only: open the **license-server download page** from your activation email, paste your Paid license key, and download. The private link it creates expires in 15 minutes. There is no public customer download link; public GitHub artifacts/releases are an owner/build route, not the customer download route. Demo includes no `.exe` download.
 2. Choose:
    - **Installer (.exe)** — recommended for most users, or
    - **Portable (.exe)** — runs without installation.
 3. Run the file and follow the installer steps if using the installer.
-4. Open DARK AI and activate your license.
+4. Open DARK AI, set the Dark AI server URL from your activation email in Settings, and activate with your license key.
 
 ### Windows SmartScreen warning
 
@@ -265,7 +266,7 @@ The **DARK AI MCP server** lets MCP clients such as **Claude Desktop, Cursor and
 
 ### Option A — Windows exe
 
-Use `darkai-mcp.exe` from the private download link emailed to you after payment verification. There is no public customer download link. Save it in a stable folder, for example:
+Paid buyers: download `darkai-mcp.exe` from the license-server download page in your activation email by pasting your Paid key (link expires in 15 minutes). There is no public customer download link, and Demo includes no MCP download. Save it in a stable folder, for example:
 
 ```text
 C:\DarkAI\darkai-mcp.exe
@@ -289,6 +290,7 @@ Add DARK AI to your Claude Desktop MCP config, then restart Claude Desktop:
     "darkai": {
       "command": "C:\\DarkAI\\darkai-mcp.exe",
       "env": {
+        "DARKAI_LICENSE_SERVER_URL": "https://YOUR-LICENSE-SERVER",
         "DARKAI_LICENSE_KEY": "YOUR_LICENSE_KEY",
         "DARKAI_OLLAMA_URL": "http://127.0.0.1:11434",
         "DARKAI_MODEL": "llama3.2",
@@ -311,6 +313,7 @@ Use the same `mcpServers` structure in your client’s MCP settings. For Node.js
       "command": "node",
       "args": ["C:\\DarkAI\\mcp-server\\src\\index.js"],
       "env": {
+        "DARKAI_LICENSE_SERVER_URL": "https://YOUR-LICENSE-SERVER",
         "DARKAI_LICENSE_KEY": "YOUR_LICENSE_KEY",
         "DARKAI_OLLAMA_URL": "http://127.0.0.1:11434",
         "DARKAI_MODEL": "llama3.2",
@@ -322,7 +325,7 @@ Use the same `mcpServers` structure in your client’s MCP settings. For Node.js
 }
 ```
 
-Replace `YOUR_LICENSE_KEY` with the license sent after payment. Never publish your real config with the key in screenshots, GitHub, or public posts.
+Replace `https://YOUR-LICENSE-SERVER` with the license server URL from your activation email and `YOUR_LICENSE_KEY` with the license key sent after payment. Never publish your real config with the key in screenshots, GitHub, or public posts.
 
 ### MCP tools
 
@@ -454,18 +457,18 @@ Use QA tools for checklists, stability reports, Selenium/TestNG examples, Katalo
 ### I have not received a download link / download is locked
 
 - **Before payment:** downloads are locked for everyone. There is no public DARK AI download link.
-- **After paying:** email your PayPal receipt/transaction ID to **gsavla6@gmail.com**. Private download links are emailed only after manual payment verification.
-- **Demo:** after verification you may receive the app/MCP download link for in-app Demo use, but file downloads/exports remain locked and previews are watermarked.
-- **Full Paid:** all downloads and exports unlock after payment verification and activation.
-- If a private link expires or fails, email support with your activation email and transaction ID. Do not use public or forwarded `.exe` links.
+- **After paying:** email your PayPal receipt/transaction ID to **gsavla6@gmail.com**. You will receive a signed license key after manual payment verification.
+- **Demo:** no downloads at all — web in-app use only, watermarked previews, no exports. The download page will reject a Demo key.
+- **Full Paid:** open the download page from your activation email, paste your Paid key, and download; the private link expires in 15 minutes, so request a fresh one if it lapses.
+- If download still fails with a valid Paid key, email support with your activation email and transaction ID. Do not use public or forwarded `.exe` links.
 
 ### Demo expired
 
-Demo lasts **24 hours from activation** and is non-refundable. Demo includes no file downloads/exports. To continue and unlock downloads, buy Full Paid $100/month and email the new transaction ID.
+Demo lasts **24 hours from when the Demo key is issued** and is non-refundable. Demo includes no file downloads/exports. To continue and unlock downloads, buy Full Paid $100/month and email the new transaction ID.
 
 ### Windows SmartScreen blocks the exe
 
-Confirm the file came from the private download link emailed to you after payment verification. If yes, click **More info → Run anyway**. If the source is a public link, forwarded file or unknown website, do not run it. Antivirus software may also scan unsigned apps; contact support if your antivirus quarantines the file from your private link.
+Confirm the file came from the license-server download page using your Paid key after payment verification. If yes, click **More info → Run anyway**. If the source is a public link, forwarded file or unknown website, do not run it. Antivirus software may also scan unsigned apps; contact support if your antivirus quarantines the file from your private link.
 
 ### Ollama not detected
 
@@ -515,15 +518,15 @@ No. DARK AI has **no free tier**. The trial option is the **$10 Demo for 1 day**
 
 ### Can I download DARK AI before paying?
 
-No. **Nothing is downloadable before payment.** Desktop `.exe` and MCP `.exe` download links are sent only after PayPal payment to **`gsavla1234@gmail.com`** is verified from the receipt/transaction ID you email to **gsavla6@gmail.com**. There are no public customer download links in this guide.
+No. **Nothing is downloadable before payment, and downloads are Paid only.** After PayPal payment to **`gsavla1234@gmail.com`** is verified from the receipt/transaction ID you email to **gsavla6@gmail.com**, Paid buyers receive a license key and download page address; the server creates a private 15-minute download link only for a valid Paid key. There are no public customer download links in this guide.
 
 ### What can Demo download vs Full Paid?
 
-Demo ($10, 1 day, no refund) is for in-app use in web/desktop/MCP with watermarked previews and **no file downloads or exports**. Full Paid ($100/month) unlocks all downloads and exports: desktop `.exe`, MCP `.exe`, website HTML, n8n JSON, mobile starter, QA report, plans and chat export.
+Demo ($10, 1 day, no refund) is for web in-app use with watermarked previews and **no downloads at all** (no desktop/MCP `.exe`, no file exports). Full Paid ($100/month) unlocks all downloads and exports: desktop `.exe`, MCP `.exe`, website HTML, n8n JSON, mobile starter, QA report, plans and chat export.
 
 ### Is the $10 Demo refundable?
 
-No. Demo is **non-refundable** and valid for **1 day only** from activation.
+No. Demo is **non-refundable** and valid for **1 day only** from when the Demo key is issued.
 
 ### What happens after my demo day ends?
 

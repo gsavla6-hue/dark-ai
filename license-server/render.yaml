@@ -1,0 +1,36 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Owner steps: Render dashboard -> New -> Blueprint -> pick this repo.
+# Then set the sync:false env vars in the dashboard (never in git).
+services:
+  - type: web
+    name: dark-ai-license
+    runtime: node
+    plan: starter
+    rootDir: license-server
+    buildCommand: "true" # zero dependencies, nothing to install
+    startCommand: node src/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: LICENSE_SECRET
+        sync: false
+      - key: ADMIN_TOKEN
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false # e.g. https://dark-ai-license.onrender.com
+      - key: ALLOWED_ORIGINS
+        value: https://gsavla6-hue.github.io
+      - key: DESKTOP_DOWNLOAD_URL
+        sync: false
+      - key: MCP_DOWNLOAD_URL
+        sync: false
+      - key: DATA_FILE
+        value: /var/data/licenses.json
+    # Persistent disk so revocations/records survive restarts.
+    # Requires a paid Render plan; without it signed keys still validate
+    # but revocation/admin records reset on redeploy.
+    disk:
+      name: dark-ai-data
+      mountPath: /var/data
+      sizeGB: 1
