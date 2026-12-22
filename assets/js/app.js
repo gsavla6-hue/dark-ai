@@ -1,0 +1,712 @@
+"use strict";
+/* DARK AI public MVP — fresh, static, no backend, no hardcoded secrets.
+   Paid gate note: this is a front-end demo gate only, NOT secure payment
+   enforcement. Real launch needs backend auth + payments + entitlements. */
+const $ = (id) => document.getElementById(id);
+const DEMO_DAILY_LIMIT = 5;
+/* Demo-only preview code (not a secret, not payment security). Change/remove
+   before any real launch; see docs/API.md and README "Making it truly paid". */
+const DEMO_PAID_CODE = "DARKAI-DEMO-PAID";
+
+const MODELS = [
+  ["OpenAI","GPT-4o mini","gpt-4o-mini",true,"Fast everyday chat + code"],
+  ["OpenAI","GPT-4o","gpt-4o",false,"Multimodal flagship"],
+  ["OpenAI","GPT-4.1","gpt-4.1",false,"Long-context coding"],
+  ["OpenAI","GPT-4.1 mini","gpt-4.1-mini",false,"Cheap long-context"],
+  ["OpenAI","o3","o3",false,"Deep reasoning"],
+  ["OpenAI","o4-mini","o4-mini",false,"Fast reasoning"],
+  ["OpenAI","GPT-3.5 Turbo","gpt-3.5-turbo",false,"Legacy fast chat"],
+  ["OpenAI","GPT-4 Turbo","gpt-4-turbo",false,"Legacy flagship"],
+  ["Anthropic","Claude Sonnet 4","claude-sonnet-4",false,"Coding + agents"],
+  ["Anthropic","Claude Opus 4","claude-opus-4",false,"Hardest reasoning"],
+  ["Anthropic","Claude 3.7 Sonnet","claude-3-7-sonnet",false,"Hybrid reasoning"],
+  ["Anthropic","Claude 3.5 Sonnet","claude-3-5-sonnet",false,"Balanced quality"],
+  ["Anthropic","Claude 3.5 Haiku","claude-3-5-haiku",false,"Fast + cheap"],
+  ["Anthropic","Claude 3 Opus","claude-3-opus",false,"Legacy flagship"],
+  ["Google","Gemini 2.5 Flash","gemini-2.5-flash",true,"Fast multimodal (Gemini free highlight)"],
+  ["Google","Gemini 2.5 Pro","gemini-2.5-pro",false,"Advanced reasoning"],
+  ["Google","Gemini 2.0 Flash","gemini-2.0-flash",false,"Fast multimodal"],
+  ["Google","Gemini 1.5 Pro","gemini-1.5-pro",false,"Very long context"],
+  ["Google","Gemini 1.5 Flash","gemini-1.5-flash",false,"Cheap long context"],
+  ["Google","Gemma 3 27B","gemma-3-27b",false,"Open weights"],
+  ["Google","Gemma 2 9B","gemma-2-9b",false,"Open, efficient"],
+  ["Meta","LLaMA 3.3 70B","llama-3.3-70b",true,"Open flagship (LLaMA free highlight)"],
+  ["Meta","LLaMA 3.1 405B","llama-3.1-405b",false,"Largest open model"],
+  ["Meta","LLaMA 3.1 70B","llama-3.1-70b",false,"Strong open chat"],
+  ["Meta","LLaMA 3.1 8B","llama-3.1-8b",false,"Fast open chat"],
+  ["Meta","LLaMA 3.2 90B Vision","llama-3.2-90b-vision",false,"Vision + text"],
+  ["Meta","LLaMA 3.2 11B Vision","llama-3.2-11b-vision",false,"Light vision"],
+  ["Meta","Code Llama 70B","codellama-70b",false,"Open code model"],
+  ["Mistral","Mistral Large","mistral-large",false,"Flagship reasoning"],
+  ["Mistral","Mistral Medium","mistral-medium",false,"Balanced"],
+  ["Mistral","Mistral Small","mistral-small",false,"Fast + cheap"],
+  ["Mistral","Codestral","codestral",false,"Code generation"],
+  ["Mistral","Mixtral 8x22B","mixtral-8x22b",false,"Open MoE"],
+  ["Mistral","Mixtral 8x7B","mixtral-8x7b",false,"Open MoE, fast"],
+  ["DeepSeek","DeepSeek Chat","deepseek-chat",false,"Strong value chat"],
+  ["DeepSeek","DeepSeek Reasoner","deepseek-reasoner",false,"Chain-of-thought reasoning"],
+  ["Alibaba","Qwen 2.5 72B","qwen-2.5-72b",false,"Multilingual open"],
+  ["Alibaba","Qwen Coder","qwen-coder",false,"Open code model"],
+  ["xAI","Grok 3","grok-3",false,"Real-time aware chat"],
+  ["xAI","Grok 3 Mini","grok-3-mini",false,"Fast Grok"],
+  ["Cohere","Command R+","command-r-plus",false,"RAG + enterprise"],
+  ["Cohere","Command R","command-r",false,"RAG, efficient"],
+  ["Perplexity","Sonar","sonar",false,"Search-grounded answers"],
+  ["Perplexity","Sonar Pro","sonar-pro",false,"Deeper search answers"],
+  ["Microsoft","Phi-4","phi-4",false,"Small, strong reasoning"],
+  ["01.AI","Yi Large","yi-large",false,"Multilingual flagship"],
+  ["TII","Falcon 180B","falcon-180b",false,"Large open model"]
+];
+
+const TEMPLATES = [
+  ["Sample (Free): Plan anything","Goal: …\nConstraints (time/budget): …\nGive me a step-by-step plan, risks, and the first 3 actions today."],
+  ["Debug code (Paid)","Language/framework: …\nError: …\nCode: …\nFind root cause, minimal fix, and a regression test."],
+  ["Selenium test (Paid)","Write a Java Selenium + TestNG test for: … Include waits, assertions, page object, no Thread.sleep."],
+  ["Katalon + Xray (Paid)","Katalon Studio (Groovy): map Tests under a Test Execution created via API, using only Jira email + API token. Steps + code."],
+  ["Website copy (Paid)","Business: … Audience: … Tone: … Write hero, 3 services, pricing blurb, FAQ and CTA."],
+  ["n8n agent design (Paid)","Goal: … Trigger: … Systems: … Design nodes, credentials needed, error handling, and test steps."],
+  ["App feature spec (Paid)","App: … Feature: … Write user stories, screens, data model, API endpoints, edge cases."]
+];
+
+const TEST_CHECKS = [
+  "Home page loads < 3s on mobile","No console errors","All links return 200",
+  "Forms validate + show success/error","Mobile layout: no horizontal scroll",
+  "Images have alt text + are compressed","HTTPS + security headers present",
+  "SEO: title, meta description, sitemap","Accessibility: labels, focus, contrast",
+  "Backup + rollback plan tested"
+];
+
+let history = [];
+let currentChatId = null, attachedText = "", attachedName = "";
+const MODE_PROMPTS = {
+  "General": "You are DARK AI, a helpful AI agent. Be clear, practical and honest about limits.",
+  "Developer": "You are DARK AI Developer mode: senior engineer, working code, tests, minimal fluff.",
+  "Website Builder": "You are DARK AI Website Builder: copy, layout, HTML/CSS, conversion-focused.",
+  "Agent Builder": "You are DARK AI Agent Builder: n8n/automation design, credentials, error handling.",
+  "QA Tester": "You are DARK AI QA Tester: test plans, Selenium/Katalon/Xray, stability reports.",
+  "Career/Job": "You are DARK AI Career mode: Dubai/Mumbai job search, CV, applications, interview prep.",
+  "Business": "You are DARK AI Business mode: offers, pricing, marketing, money-first practical steps."
+};
+const mode = () => ($("modeSelect") ? $("modeSelect").value : "General");
+let lastSiteHtml = "", lastAgentJson = "", lastAppCode = "", lastAppFile = "App.tsx", lastReport = "";
+
+/* ---------- plan / gating ---------- */
+const plan = () => localStorage.getItem("darkai_plan") === "paid" ? "paid" : "free";
+const isPaid = () => plan() === "paid";
+function demoState() {
+  const today = new Date().toISOString().slice(0, 10);
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem("darkai_demo") || "{}"); } catch (e) { s = {}; }
+  if (s.date !== today) s = { date: today, count: 0 };
+  return s;
+}
+const demoLeft = () => Math.max(0, DEMO_DAILY_LIMIT - demoState().count);
+function useDemo() {
+  const s = demoState(); s.count += 1;
+  localStorage.setItem("darkai_demo", JSON.stringify(s));
+}
+function lockMsg(feature) {
+  return "🔒 " + feature + " is a Paid feature ($49/month proposed). Free is demo-only: " +
+    DEMO_DAILY_LIMIT + " offline chats/day + watermarked website preview. " +
+    "Activate paid access below or request access by email.";
+}
+function requirePaid(feature, statusEl) {
+  if (isPaid()) return true;
+  const m = lockMsg(feature);
+  if (statusEl) statusEl.textContent = m;
+  addMsg("assistant", m);
+  document.getElementById("pricing").scrollIntoView({ behavior: "smooth" });
+  return false;
+}
+function refreshPlanUI() {
+  const paid = isPaid();
+  $("planBanner").textContent = paid
+    ? "💎 Paid access active (demo gate) — all tools unlocked in this browser."
+    : "Free demo: " + demoLeft() + " of " + DEMO_DAILY_LIMIT +
+      " offline chats left today. Exports, live models, voice and downloads are Paid.";
+  $("demoRemaining").textContent = paid ? "Paid: unlimited in this MVP UI."
+    : demoLeft() + " free demo message(s) left today (resets tomorrow).";
+  if ($("planBadge")) $("planBadge").textContent = paid ? "💎 Paid" : "Free demo";
+  document.querySelectorAll("[data-paid]").forEach((el) => {
+    el.classList.toggle("locked", !paid);
+    el.setAttribute("aria-disabled", String(!paid));
+  });
+}
+
+/* ---------- helpers ---------- */
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: type || "text/plain" }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function copyText(text, el, ok) {
+  try { await navigator.clipboard.writeText(text); if (el) el.textContent = ok || "Copied."; }
+  catch (e) { if (el) el.textContent = "Copy failed — select and copy manually."; }
+}
+function renderMsg(role, text) {
+  const d = document.createElement("div");
+  d.className = "msg " + role;
+  d.innerHTML = '<span class="who">' + (role === "user" ? "You" : "DARK AI") + "</span>" + esc(text);
+  $("chatLog").appendChild(d);
+  $("chatLog").scrollTop = $("chatLog").scrollHeight;
+  return d;
+}
+function persistChat() {
+  if (!history.length) return;
+  if (!currentChatId) currentChatId = "chat-" + Date.now();
+  let chats = [];
+  try { chats = JSON.parse(localStorage.getItem("darkai_chats") || "[]"); } catch (e) { chats = []; }
+  const firstUser = history.find((m) => m.role === "user");
+  const entry = { id: currentChatId, title: firstUser ? firstUser.text.slice(0, 48) : "New chat",
+    messages: history.slice(-60), updated: Date.now() };
+  chats = [entry, ...chats.filter((c) => c.id !== currentChatId)].slice(0, 20);
+  localStorage.setItem("darkai_chats", JSON.stringify(chats));
+  renderHistory();
+}
+function renderHistory() {
+  const box = $("chatHistory"); if (!box) return;
+  let chats = [];
+  try { chats = JSON.parse(localStorage.getItem("darkai_chats") || "[]"); } catch (e) { chats = []; }
+  box.innerHTML = chats.length ? "" : '<span class="hint">No saved chats yet.</span>';
+  chats.forEach((c) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = c.title;
+    b.addEventListener("click", () => {
+      currentChatId = c.id; history = c.messages || [];
+      $("chatLog").innerHTML = "";
+      history.forEach((m) => renderMsg(m.role, m.text));
+    });
+    box.appendChild(b);
+  });
+}
+function addMsg(role, text) { history.push({ role, text }); renderMsg(role, text); persistChat(); }
+async function addAssistantAnimated(text) {
+  const d = renderMsg("assistant", "DARK AI is thinking… (demo typing)");
+  d.classList.add("typing");
+  await new Promise((r) => setTimeout(r, 320));
+  d.classList.remove("typing");
+  const step = Math.max(24, Math.ceil(text.length / 14));
+  for (let i = step; i < text.length; i += step) {
+    d.innerHTML = '<span class="who">DARK AI</span>' + esc(text.slice(0, i));
+    await new Promise((r) => setTimeout(r, 24));
+  }
+  d.innerHTML = '<span class="who">DARK AI</span>' + esc(text);
+  history.push({ role: "assistant", text }); persistChat();
+}
+function addArtifact(title, bodyText, opts) {
+  opts = opts || {};
+  const card = document.createElement("div");
+  card.className = "artifact";
+  card.innerHTML = "<h4>" + esc(title) + "</h4>";
+  if (opts.htmlPreview) {
+    const f = document.createElement("iframe");
+    f.title = title + " preview"; f.setAttribute("sandbox", ""); f.srcdoc = opts.htmlPreview;
+    card.appendChild(f);
+  }
+  const pre = document.createElement("pre"); pre.textContent = bodyText; card.appendChild(pre);
+  if (opts.checklist) {
+    const saved = JSON.parse(localStorage.getItem("darkai_plan_checks") || "{}");
+    opts.checklist.forEach((item, i) => {
+      const l = document.createElement("label");
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = Boolean(saved[item]);
+      cb.addEventListener("change", () => {
+        const cur = JSON.parse(localStorage.getItem("darkai_plan_checks") || "{}");
+        cur[item] = cb.checked; localStorage.setItem("darkai_plan_checks", JSON.stringify(cur));
+      });
+      l.append(cb, document.createTextNode(" " + item)); card.appendChild(l);
+    });
+  }
+  if (opts.downloadName) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn primary";
+    b.textContent = isPaid() ? "⬇ Download " + opts.downloadName : "🔒 Download (Paid)";
+    b.addEventListener("click", () => {
+      if (!requirePaid("Artifact download", $("chatStatus"))) return;
+      download(opts.downloadName, opts.content || bodyText, opts.type || "text/plain");
+    });
+    card.appendChild(b);
+  }
+  $("chatLog").appendChild(card);
+  $("chatLog").scrollTop = $("chatLog").scrollHeight;
+  history.push({ role: "assistant", text: "[Artifact] " + title + "\n" + bodyText }); persistChat();
+}
+const memoryNotes = () => { try { return JSON.parse(localStorage.getItem("darkai_memory") || "[]"); } catch (e) { return []; } };
+
+/* ---------- offline brain (short demo answers on Free) ---------- */
+function offlineReply(qRaw) {
+  const q = qRaw.toLowerCase();
+  const paid = isPaid();
+  const tail = paid ? "" : "\n\n(Free demo answer — Paid unlocks live models + full tools.)";
+  if (/selenium/.test(q)) return "Selenium login test sketch (Java):\n" +
+    "driver.get(url); new WebDriverWait(driver, Duration.ofSeconds(10))\n" +
+    "  .until(ExpectedConditions.visibilityOfElementLocated(By.id(\"email\"))).sendKeys(email);\n" +
+    "driver.findElement(By.id(\"password\")).sendKeys(password);\n" +
+    "driver.findElement(By.cssSelector(\"button[type=submit]\")).click();\n" +
+    "Assert.assertTrue(driver.getCurrentUrl().contains(\"/dashboard\"));\n" +
+    "Use explicit waits, page objects, and never Thread.sleep." + tail;
+  if (/katalon|xray|jira/.test(q)) return "Katalon/Xray note: with only Jira email + API token (no Xray client ID/secret), " +
+    "you can use Jira REST issue links, but populating Xray's Test Plan/Test Execution tables normally needs Xray's own API auth. " +
+    "In Groovy, call Jira REST with Basic auth (email:token, Base64) and verify the link with a GET before reporting success." + tail;
+  if (/price|pricing|cost|paid|free/.test(q)) return "Free = very limited demo: " + DEMO_DAILY_LIMIT +
+    " offline chats/day, watermarked website preview, catalog viewing. Paid ($49/month proposed, approval-based) = full tools: " +
+    "live BYOK models, downloads/exports, n8n JSON, app starters, QA reports, voice, all templates." + tail;
+  if (/website|build.*site|landing/.test(q)) return "Use Website Builder below: name, type, tagline, theme, sections → live preview. " +
+    (paid ? "Paid: download the HTML file." : "Free preview carries a watermark; HTML download is Paid.") + tail;
+  if (/agent|n8n|automation/.test(q)) return "Agent Hub below generates an n8n workflow (trigger → action → destination). " +
+    (paid ? "Download the JSON and import it in n8n." : "JSON export is Paid; Free shows the plan/checklist.") + tail;
+  if (/app|android|ios|mobile|flutter|react native/.test(q)) return "Mobile generator below creates a React Native or Flutter starter + build checklist. " +
+    (paid ? "Download it and run it locally." : "Starter download is Paid.") + tail;
+  if (/test|qa|stability|bug/.test(q)) return "Website Testing below scores 10 checks and builds a QA report. " +
+    "It does not remotely scan (browser CORS) — it structures checks you/automation run." + tail;
+  if (/model|gpt|claude|gemini|llama/.test(q)) return "Catalog has " + MODELS.length + " models. Free highlights: GPT-4o-mini, Gemini, LLaMA (demo/BYOK). " +
+    "Live model chat is Paid + your own provider key in this MVP." + tail;
+  if (/plan|launch|business|earn|money/.test(q)) return "Quick plan: 1) One clear offer + audience. 2) Landing page (Builder below). " +
+    "3) One traffic channel, daily. 4) Capture leads (access form pattern). 5) Measure signups → sales weekly; cut what doesn't convert." + tail;
+  if (/hello|hi\b|hey/.test(q)) return "Hello! I'm the DARK AI offline demo. Ask about planning, Selenium/Katalon, websites, agents, apps, models or pricing." + tail;
+  if (/access|join|sign ?up/.test(q)) return "Request access in the form below — it opens a prefilled email to gsavla6@gmail.com. Paid access is approval-based." + tail;
+  return "Offline demo (limited): I can help with planning, code snippets (Selenium/Katalon/Xray), website/app/agent guidance, models and pricing. " +
+    "For full answers, Paid unlocks live models via your own key." + tail;
+}
+
+async function byokReply(messages) {
+  const base = ($("baseUrl").value || "").replace(/\/+$/, "");
+  const key = $("apiKey").value.trim();
+  const model = $("modelId").value.trim();
+  if (!base || !key || !model) throw new Error("Add base URL, API key and model in Model Router first.");
+  const res = await fetch(base + "/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+    body: JSON.stringify({ model, messages })
+  });
+  if (!res.ok) throw new Error("Provider error " + res.status + ": " + (await res.text()).slice(0, 300));
+  const data = await res.json();
+  const text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+  if (!text) throw new Error("Provider returned no message content.");
+  return text;
+}
+
+/* ---------- chat: intent routing + tools ---------- */
+function localFileSummary() {
+  const words = attachedText.split(/\s+/).filter(Boolean).length;
+  const lines = attachedText.split(/\n/).filter((l) => l.trim());
+  const heads = lines.filter((l) => /^#|^[A-Z][A-Za-z ]{2,40}:$/.test(l.trim())).slice(0, 8);
+  return "File: " + attachedName + " (" + words + " words, " + lines.length + " lines, read locally — never uploaded).\n" +
+    (heads.length ? "Headings/key lines:\n- " + heads.join("\n- ") + "\n" : "") +
+    "First lines:\n" + lines.slice(0, 6).join("\n");
+}
+async function handleIntent(text) {
+  const q = text.toLowerCase();
+  let m;
+  if ((m = text.match(/remember that\s+(.+)/i))) {
+    const notes = memoryNotes();
+    if (!isPaid() && notes.length >= 1) { await addAssistantAnimated(lockMsg("More memory notes")); return true; }
+    notes.push(m[1].trim()); localStorage.setItem("darkai_memory", JSON.stringify(notes));
+    await addAssistantAnimated("Saved to local memory: “" + m[1].trim() + "” (" + notes.length + " note(s), this browser only).");
+    return true;
+  }
+  if (/what do you remember|my memory|recall/.test(q)) {
+    const notes = memoryNotes();
+    await addAssistantAnimated(notes.length ? "I remember (local notes):\n- " + notes.join("\n- ")
+      : "No memory notes yet. Say “remember that …”.");
+    return true;
+  }
+  if (/build.*website|website for|landing page/.test(q)) {
+    const nameMatch = text.match(/for (?:my |a |the )?(.+?)(?: shop| store| business)?$/i);
+    if (nameMatch && nameMatch[1].length < 40 && !/my shop/i.test(text)) $("siteName").value = nameMatch[1];
+    if (/shop|store|deals/.test(q)) { $("siteType").value = "Shop / deals"; }
+    const html = buildSite();
+    await addAssistantAnimated("Built a website preview in-chat" + (isPaid() ? "." : " (Free: watermarked, download is Paid)."));
+    addArtifact("🌐 Website preview — " + $("siteName").value,
+      isPaid() ? "Preview below. Download gives a single-file HTML site." : "Free preview with watermark. Paid removes it + unlocks download.",
+      { htmlPreview: html, downloadName: "index.html", content: html, type: "text/html" });
+    return true;
+  }
+  if (/n8n|create.*agent|automation agent/.test(q)) {
+    const json = buildAgent();
+    await addAssistantAnimated("Created an n8n agent workflow" + (isPaid() ? "." : " preview (JSON export is Paid)."));
+    addArtifact("🤖 n8n agent — " + $("agentName").value,
+      isPaid() ? json : "🔒 Paid: full JSON. Free: trigger → action → destination plan in Agent Hub panel.",
+      { downloadName: "dark-ai-agent.json", content: json, type: "application/json" });
+    return true;
+  }
+  if (/mobile app|android app|ios app|flutter|react native/.test(q) && /make|create|generate|build/.test(q)) {
+    const code = buildApp();
+    await addAssistantAnimated("Generated a mobile starter" + (isPaid() ? "." : " preview (download is Paid)."));
+    addArtifact("📱 Mobile starter — " + lastAppFile,
+      isPaid() ? code : "🔒 Paid: full starter code + checklist.",
+      { downloadName: lastAppFile, content: code });
+    return true;
+  }
+  if (/qa report|stability report|test.*website|website.*test/.test(q)) {
+    const report = buildReport();
+    await addAssistantAnimated("Made a QA checklist report (no remote scan — browser CORS).");
+    addArtifact("🧪 QA report", isPaid() ? report : "🔒 Paid: full report. Free: score in Testing panel.",
+      { downloadName: "dark-ai-qa-report.md", content: report, type: "text/markdown" });
+    return true;
+  }
+  if (/^plan\b|plan my|plan for/.test(q)) {
+    const goal = text.replace(/^plan\s+(my\s+|for\s+)?/i, "");
+    const steps = ["Define success for: " + goal, "List constraints (time, budget, tools)",
+      "Break into weekly milestones", "Do the first small action today",
+      "Track progress + blockers daily", "Review weekly; cut what is not working"];
+    await addAssistantAnimated("Here is a checklist plan for: " + goal);
+    addArtifact("🗂 Plan — " + goal, steps.map((x) => "- [ ] " + x).join("\n"),
+      { checklist: steps, downloadName: "dark-ai-plan.md",
+        content: "# Plan: " + goal + "\n\n" + steps.map((x) => "- [ ] " + x).join("\n"), type: "text/markdown" });
+    return true;
+  }
+  if (/improve (this )?prompt/.test(q)) {
+    await addAssistantAnimated("Improved prompt template:\nRole: expert in [field]. Goal: [outcome]. Context: [facts]. " +
+      "Constraints: [time/budget/format]. Output: steps + example + checklist. Ask me 2 clarifying questions first if needed.");
+    return true;
+  }
+  if (/what time|current time|today'?s date|timezone/.test(q)) {
+    const now = new Date();
+    await addAssistantAnimated("Your browser time: " + now.toLocaleString() +
+      " (" + Intl.DateTimeFormat().resolvedOptions().timeZone + ").");
+    return true;
+  }
+  const expr = text.replace(/calculate|what is|=/gi, "").trim();
+  if (/^[\d\s+\-*/().%]+$/.test(expr) && /\d/.test(expr) && /[+\-*/]/.test(expr)) {
+    try {
+      const val = Function('"use strict"; return (' + expr + ")")();
+      await addAssistantAnimated(expr + " = " + val);
+      return true;
+    } catch (e) { /* fall through */ }
+  }
+  if (attachedText && /summar|file|document|attached/.test(q)) {
+    await addAssistantAnimated(localFileSummary() +
+      (isPaid() ? "\nTick BYOK to ask your model about the full file." : "\n(Free local summary; Paid + BYOK can analyse the full file.)"));
+    return true;
+  }
+  return false;
+}
+$("chatForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = $("chatInput").value.trim();
+  if (!text) return;
+  const wantByok = $("useByok").checked;
+  if (wantByok && !requirePaid("Live model chat (BYOK)", $("chatStatus"))) return;
+  if (!isPaid() && demoLeft() <= 0) {
+    $("chatStatus").textContent = lockMsg("More chat today");
+    addMsg("assistant", "Free demo limit reached (" + DEMO_DAILY_LIMIT + "/day). It resets tomorrow — or activate Paid for full access.");
+    return;
+  }
+  $("chatInput").value = "";
+  addMsg("user", text);
+  if (!isPaid()) { useDemo(); refreshPlanUI(); }
+  if (await handleIntent(text)) return;
+  if (wantByok) {
+    $("chatStatus").textContent = "Asking your model…";
+    try {
+      const ctx = (memoryNotes().length ? "\nUser memory notes: " + memoryNotes().join("; ") : "") +
+        (attachedText ? "\nAttached file " + attachedName + ":\n" + attachedText.slice(0, 12000) : "");
+      const msgs = [{ role: "system", content: MODE_PROMPTS[mode()] + ctx },
+        ...history.slice(-12).map((m) => ({ role: m.role, content: m.text }))];
+      await addAssistantAnimated(await byokReply(msgs));
+      $("chatStatus").textContent = "";
+    } catch (err) {
+      addMsg("assistant", "BYOK error: " + err.message + "\nCheck base URL/model/key, provider CORS, and quota. Untick BYOK for offline demo.");
+      $("chatStatus").textContent = "BYOK failed — see reply.";
+    }
+  } else {
+    await addAssistantAnimated("[" + mode() + " mode] " + offlineReply(text));
+  }
+});
+$("clearChatBtn").addEventListener("click", () => { history = []; $("chatLog").innerHTML = ""; });
+$("exportBtn").addEventListener("click", () => {
+  if (!requirePaid("Conversation export", $("chatStatus"))) return;
+  download("dark-ai-chat.md", "# DARK AI chat\n\n" +
+    history.map((m) => "**" + m.role + ":** " + m.text).join("\n\n"), "text/markdown");
+});
+$("speakBtn").addEventListener("click", () => {
+  if (!requirePaid("Voice", $("chatStatus"))) return;
+  const last = [...history].reverse().find((m) => m.role === "assistant");
+  if (!last) { $("chatStatus").textContent = "No assistant reply yet."; return; }
+  if (!("speechSynthesis" in window)) { $("chatStatus").textContent = "Speech synthesis not supported in this browser."; return; }
+  speechSynthesis.cancel();
+  speechSynthesis.speak(new SpeechSynthesisUtterance(last.text.slice(0, 600)));
+});
+$("micBtn").addEventListener("click", () => {
+  if (!requirePaid("Voice input", $("chatStatus"))) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { $("chatStatus").textContent = "Speech recognition not supported here — type instead."; return; }
+  const r = new SR(); r.lang = "en-IN";
+  r.onresult = (ev) => { $("chatInput").value = ev.results[0][0].transcript; };
+  r.onerror = () => { $("chatStatus").textContent = "Mic error — check permission and try again."; };
+  r.start(); $("chatStatus").textContent = "Listening…";
+});
+
+/* templates: 1 free sample, rest paid */
+TEMPLATES.forEach(([name], i) => {
+  const o = document.createElement("option"); o.value = String(i); o.textContent = name;
+  $("templatePicker").appendChild(o);
+});
+const showTemplate = () => { $("templatePreview").textContent = TEMPLATES[Number($("templatePicker").value)][1]; };
+$("templatePicker").addEventListener("change", showTemplate); showTemplate();
+function templateAllowed() {
+  return Number($("templatePicker").value) === 0 || requirePaid("Developer Mind templates", $("chatStatus"));
+}
+$("templateInsertBtn").addEventListener("click", () => {
+  if (!templateAllowed()) return;
+  $("chatInput").value = TEMPLATES[Number($("templatePicker").value)][1]; $("chatInput").focus();
+});
+$("templateCopyBtn").addEventListener("click", () => {
+  if (!templateAllowed()) return;
+  copyText(TEMPLATES[Number($("templatePicker").value)][1], $("chatStatus"), "Template copied.");
+});
+
+/* ---------- models + settings ---------- */
+function renderModels(filter) {
+  const f = (filter || "").toLowerCase();
+  const list = MODELS.filter((m) => m.join(" ").toLowerCase().includes(f));
+  $("modelCount").textContent = list.length + " of " + MODELS.length + " models";
+  $("modelGrid").innerHTML = "";
+  list.forEach(([provider, name, id, free, strength]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "model";
+    b.innerHTML = '<span class="provider">' + esc(provider) + "</span><strong>" + esc(name) + "</strong>" +
+      (free ? '<span class="badge free">Free tier highlight</span>' : '<span class="badge">Paid / your key</span>') +
+      '<span class="strength">' + esc(strength) + "<br><code>" + esc(id) + "</code></span>";
+    b.addEventListener("click", () => {
+      if (!requirePaid("Live model selection", $("settingsStatus"))) return;
+      $("modelId").value = id;
+      $("settingsStatus").textContent = "Model set to " + id + " — add your provider key + tick BYOK.";
+    });
+    $("modelGrid").appendChild(b);
+  });
+}
+renderModels("");
+$("modelSearch").addEventListener("input", (e) => renderModels(e.target.value));
+
+(function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem("darkai_settings") || "{}");
+    if (s.baseUrl) $("baseUrl").value = s.baseUrl;
+    if (s.modelId) $("modelId").value = s.modelId;
+    if (s.apiKey) $("apiKey").value = s.apiKey;
+    $("useByok").checked = Boolean(s.useByok);
+  } catch (e) { /* ignore corrupt local settings */ }
+})();
+$("settingsForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!requirePaid("BYOK live models", $("settingsStatus"))) return;
+  localStorage.setItem("darkai_settings", JSON.stringify({
+    baseUrl: $("baseUrl").value.trim(), modelId: $("modelId").value.trim(),
+    apiKey: $("apiKey").value.trim(), useByok: $("useByok").checked
+  }));
+  $("settingsStatus").textContent = "Saved in this browser only.";
+});
+$("toggleKeyBtn").addEventListener("click", () => {
+  const k = $("apiKey"); k.type = k.type === "password" ? "text" : "password";
+  $("toggleKeyBtn").textContent = k.type === "password" ? "Show" : "Hide";
+});
+$("clearKeyBtn").addEventListener("click", () => {
+  $("apiKey").value = ""; $("useByok").checked = false;
+  const s = JSON.parse(localStorage.getItem("darkai_settings") || "{}");
+  delete s.apiKey; s.useByok = false;
+  localStorage.setItem("darkai_settings", JSON.stringify(s));
+  $("settingsStatus").textContent = "Key cleared from this browser.";
+});
+
+/* ---------- website builder ---------- */
+const THEMES = {
+  cyan: ["#05070d", "#22d3ee", "#e8ecf8"], purple: ["#120826", "#a78bfa", "#f3efff"],
+  gold: ["#171106", "#fbbf24", "#fff7e0"], light: ["#ffffff", "#7c3aed", "#141414"]
+};
+function buildSite() {
+  const name = $("siteName").value.trim() || "My Project";
+  const type = $("siteType").value, tag = $("siteTagline").value.trim();
+  const [bg, accent, fg] = THEMES[$("siteTheme").value] || THEMES.cyan;
+  const sections = [...document.querySelectorAll('input[name="siteSection"]:checked')].map((c) => c.value);
+  const watermark = isPaid() ? "" :
+    '<div style="position:fixed;bottom:12px;right:12px;background:#000a;color:#fff;padding:6px 12px;border-radius:999px;font:14px sans-serif">Made with DARK AI Free</div>';
+  lastSiteHtml = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">" +
+    "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>" + esc(name) + "</title>" +
+    "<style>body{margin:0;font-family:system-ui,sans-serif;background:" + bg + ";color:" + fg + "}" +
+    "header,section,footer{max-width:900px;margin:auto;padding:48px 20px}h1{font-size:3rem;margin:.2em 0}" +
+    ".accent{color:" + accent + "}.btn{display:inline-block;background:" + accent + ";color:#111;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:700}" +
+    "section{border-top:1px solid " + accent + "44}</style></head><body>" +
+    "<header><p class=\"accent\">" + esc(type) + "</p><h1>" + esc(name) + "</h1><p>" + esc(tag) + "</p>" +
+    "<a class=\"btn\" href=\"#Contact\">Get started</a></header>" +
+    sections.map((s) => "<section id=\"" + esc(s) + "\"><h2>" + esc(s) + "</h2><p>" +
+      esc(name) + " — " + esc(s.toLowerCase()) + " details coming soon. Edit this downloaded file with your real content.</p></section>").join("") +
+    "<footer>© " + new Date().getFullYear() + " " + esc(name) + "</footer>" + watermark + "</body></html>";
+  $("sitePreview").srcdoc = lastSiteHtml;
+  return lastSiteHtml;
+}
+$("siteForm").addEventListener("submit", (e) => { e.preventDefault(); buildSite(); });
+$("downloadSiteBtn").addEventListener("click", () => {
+  if (!requirePaid("Website HTML download / publishing", $("chatStatus"))) return;
+  download("index.html", buildSite(), "text/html");
+});
+buildSite();
+
+/* ---------- agent hub ---------- */
+function buildAgent() {
+  const name = $("agentName").value.trim() || "DARK AI Agent";
+  const trigger = $("agentTrigger").value, action = $("agentAction").value;
+  const dest = $("agentDest").value.trim();
+  const triggerNode = trigger === "webhook"
+    ? { parameters: { path: "dark-ai", httpMethod: "POST" }, name: "Webhook Trigger", type: "n8n-nodes-base.webhook", typeVersion: 2, position: [240, 300] }
+    : trigger === "schedule"
+      ? { parameters: { rule: { interval: [{ field: "days", daysInterval: 1 }] } }, name: "Daily Schedule", type: "n8n-nodes-base.scheduleTrigger", typeVersion: 1.2, position: [240, 300] }
+      : { parameters: {}, name: "Manual Trigger", type: "n8n-nodes-base.manualTrigger", typeVersion: 1, position: [240, 300] };
+  const actionNode = action === "http"
+    ? { parameters: { method: "POST", url: dest || "https://example.com/hook", sendBody: true, bodyParameters: { parameters: [{ name: "source", value: "DARK AI" }] } }, name: "Call API", type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, position: [520, 300] }
+    : action === "code"
+      ? { parameters: { jsCode: "// Transform input\nreturn items.map(i => ({ json: { ...i.json, processedBy: 'DARK AI', destination: " + JSON.stringify(dest) + " } }));" }, name: "Transform Data", type: "n8n-nodes-base.code", typeVersion: 2, position: [520, 300] }
+      : { parameters: { jsCode: "// Draft email step — connect your email node/credentials in n8n\nreturn [{ json: { to: " + JSON.stringify(dest) + ", subject: 'DARK AI follow-up', body: 'Hello from DARK AI' } }];" }, name: "Prepare Email", type: "n8n-nodes-base.code", typeVersion: 2, position: [520, 300] };
+  const wf = { name, nodes: [triggerNode, actionNode],
+    connections: { [triggerNode.name]: { main: [[{ node: actionNode.name, type: "main", index: 0 }]] } },
+    settings: { executionOrder: "v1" } };
+  lastAgentJson = JSON.stringify(wf, null, 2);
+  $("agentPreview").textContent = isPaid() ? lastAgentJson
+    : "🔒 Paid: full n8n JSON export.\nFree preview: " + name + " · trigger=" + trigger + " · action=" + action + " · destination=" + (dest || "(set destination)");
+  $("agentSteps").innerHTML = "<h3>Setup checklist</h3><ol><li>Open n8n → Workflows → Import from file (Paid download).</li>" +
+    "<li>Add your own credentials in n8n — never paste secrets into this page.</li>" +
+    "<li>Test with sample data, check executions, then activate.</li></ol>";
+  return lastAgentJson;
+}
+$("agentForm").addEventListener("submit", (e) => { e.preventDefault(); buildAgent(); });
+$("downloadAgentBtn").addEventListener("click", () => {
+  if (!requirePaid("n8n agent JSON export", $("chatStatus"))) return;
+  download("dark-ai-agent.json", buildAgent(), "application/json");
+});
+buildAgent();
+
+/* ---------- mobile generator ---------- */
+function buildApp() {
+  const raw = $("appName").value.trim() || "DarkAIApp";
+  const safe = raw.replace(/[^A-Za-z0-9]/g, "") || "DarkAIApp";
+  const feature = $("appFeature").value.trim() || "AI chat";
+  if ($("appPlatform").value === "flutter") {
+    lastAppFile = "main.dart";
+    lastAppCode = "import 'package:flutter/material.dart';\n\nvoid main() => runApp(const " + safe + "());\n\n" +
+      "class " + safe + " extends StatelessWidget {\n  const " + safe + "({super.key});\n" +
+      "  @override Widget build(BuildContext context) => MaterialApp(\n" +
+      "    theme: ThemeData.dark(),\n    home: Scaffold(\n" +
+      "      appBar: AppBar(title: const Text(" + JSON.stringify(raw) + ")),\n" +
+      "      body: Center(child: Text(" + JSON.stringify(feature) + ")),\n    ),\n  );\n}\n";
+  } else {
+    lastAppFile = "App.tsx";
+    lastAppCode = "import React from 'react';\nimport { SafeAreaView, Text, StyleSheet } from 'react-native';\n\n" +
+      "export default function App() {\n  return (\n    <SafeAreaView style={styles.root}>\n" +
+      "      <Text style={styles.title}>" + esc(raw) + "</Text>\n" +
+      "      <Text style={styles.body}>" + esc(feature) + "</Text>\n    </SafeAreaView>\n  );\n}\n" +
+      "const styles = StyleSheet.create({\n  root:{flex:1,backgroundColor:'#05070d',alignItems:'center',justifyContent:'center',padding:24},\n" +
+      "  title:{color:'#22d3ee',fontSize:32,fontWeight:'800'},\n  body:{color:'#e8ecf8',marginTop:12,textAlign:'center'}\n});\n";
+  }
+  $("mobilePreview").textContent = isPaid() ? lastAppCode
+    : "🔒 Paid: full starter download.\nFree preview: " + raw + " · " + $("appPlatform").value + " · " + feature;
+  $("mobileSteps").innerHTML = "<h3>Build checklist</h3><ol><li>Create project (Expo / flutter create).</li>" +
+    "<li>Replace the entry file with the Paid download.</li><li>Add navigation, API layer (keys on your server, not in app), icons/splash.</li>" +
+    "<li>Test on a real device, then store builds (EAS / flutter build).</li></ol>";
+  return lastAppCode;
+}
+$("mobileForm").addEventListener("submit", (e) => { e.preventDefault(); buildApp(); });
+$("downloadAppBtn").addEventListener("click", () => {
+  if (!requirePaid("Mobile app starter download", $("chatStatus"))) return;
+  download(lastAppFile, buildApp(), "text/plain");
+});
+buildApp();
+
+/* ---------- website testing ---------- */
+TEST_CHECKS.forEach((label, i) => {
+  const l = document.createElement("label");
+  l.innerHTML = '<input type="checkbox" name="testCheck" value="' + esc(label) + '"> ' + esc(label);
+  $("testChecks").appendChild(l);
+});
+function buildReport() {
+  const url = $("testUrl").value.trim() || "(no URL given)";
+  const boxes = [...document.querySelectorAll('input[name="testCheck"]')];
+  const passed = boxes.filter((b) => b.checked);
+  const score = Math.round((passed.length / boxes.length) * 100);
+  lastReport = "# DARK AI Website QA Report\n\n- URL: " + url + "\n- Date: " + new Date().toISOString().slice(0, 10) +
+    "\n- Score: " + score + "% (" + passed.length + "/" + boxes.length + ")\n\n## Passed\n" +
+    (passed.map((b) => "- [x] " + b.value).join("\n") || "- none") +
+    "\n\n## To fix / verify\n" +
+    (boxes.filter((b) => !b.checked).map((b) => "- [ ] " + b.value).join("\n") || "- all checks passed") +
+    "\n\n> Generated by DARK AI checklist. This did not remotely scan the site (browser CORS); " +
+    "verify each item manually or with your automation (Selenium/Katalon/Lighthouse).\n";
+  $("testScore").textContent = "Score: " + score + "% (" + passed.length + "/" + boxes.length + ")";
+  $("reportPreview").textContent = isPaid() ? lastReport
+    : "🔒 Paid: full QA report download.\nFree preview: score " + score + "% for " + url;
+  return lastReport;
+}
+$("testForm").addEventListener("submit", (e) => { e.preventDefault(); buildReport(); });
+$("downloadReportBtn").addEventListener("click", () => {
+  if (!requirePaid("QA report download", $("testScore"))) return;
+  download("dark-ai-qa-report.md", buildReport(), "text/markdown");
+});
+
+/* ---------- paid activation (demo gate) ---------- */
+$("activateForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const code = $("accessCode").value.trim();
+  if (code === DEMO_PAID_CODE) {
+    localStorage.setItem("darkai_plan", "paid");
+    $("activateStatus").textContent = "Paid demo access activated in this browser. (Front-end gate only — not secure payment enforcement.)";
+  } else {
+    $("activateStatus").textContent = "Code not recognised. Request paid access by email below; approved users receive activation instructions.";
+  }
+  refreshPlanUI(); buildSite(); buildAgent(); buildApp();
+});
+$("deactivateBtn").addEventListener("click", () => {
+  localStorage.setItem("darkai_plan", "free");
+  $("activateStatus").textContent = "Back to Free demo.";
+  refreshPlanUI(); buildSite(); buildAgent(); buildApp();
+});
+
+/* ---------- access request ---------- */
+function accessText() {
+  return "Name: " + $("accessName").value.trim() + "\nTier: " + $("accessTier").value +
+    "\nUse case: " + $("accessUse").value.trim();
+}
+$("accessForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const href = "mailto:gsavla6@gmail.com?subject=" + encodeURIComponent("DARK AI Access Request") +
+    "&body=" + encodeURIComponent(accessText());
+  window.location.href = href;
+  $("accessStatus").textContent = "Opening your email app… If nothing opens, use Copy request text.";
+});
+$("copyAccessBtn").addEventListener("click", () =>
+  copyText("Subject: DARK AI Access Request\n\n" + accessText(), $("accessStatus"), "Request copied — paste it into an email to gsavla6@gmail.com."));
+
+/* init */
+MODELS.forEach((m) => {
+  const o = document.createElement("option"); o.value = m[2];
+  o.textContent = m[1] + (m[3] ? " (Free highlight)" : " (Paid/key)");
+  $("quickModel").appendChild(o);
+});
+$("quickModel").value = $("modelId").value;
+$("quickModel").addEventListener("change", (e) => {
+  if (!requirePaid("Live model selection", $("chatStatus"))) { e.target.value = "gpt-4o-mini"; return; }
+  $("modelId").value = e.target.value;
+});
+document.querySelectorAll(".chip").forEach((c) =>
+  c.addEventListener("click", () => { $("chatInput").value = c.dataset.prompt; $("chatForm").requestSubmit(); }));
+$("newChatBtn").addEventListener("click", () => {
+  currentChatId = null; history = []; $("chatLog").innerHTML = "";
+  addMsg("assistant", "New chat started. What shall we build?");
+});
+$("clearMemoryBtn").addEventListener("click", () => {
+  localStorage.removeItem("darkai_memory");
+  $("chatStatus").textContent = "Memory notes cleared.";
+});
+$("attachBtn").addEventListener("click", () => {
+  if (!requirePaid("File attach", $("chatStatus"))) return;
+  $("fileInput").click();
+});
+$("fileInput").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 200 * 1024) { $("fileChip").textContent = "File too large (max 200 KB text)."; return; }
+  attachedText = await f.text(); attachedName = f.name;
+  $("fileChip").textContent = "📎 " + f.name + " attached locally (" + attachedText.length + " chars, never uploaded). Ask: summarise this file.";
+});
+renderHistory();
+addMsg("assistant", "⬛ DARK AI demo ready. Free: " + DEMO_DAILY_LIMIT + " offline chats/day. Paid ($49/month proposed) unlocks live models + all tools. Ask me about pricing, Selenium, websites, agents or apps.");
+refreshPlanUI();

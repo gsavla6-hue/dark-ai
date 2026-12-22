@@ -1,111 +1,83 @@
-<div align="center">
+# ⬛ DARK AI — Paid AI Agent Chat
 
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=900&size=40&duration=2500&pause=800&color=00F5FF&center=true&vCenter=true&width=800&lines=⬛+DARK+AI;The+Omniscient+Intelligence+Engine;One+AI.+All+Models.+Infinite+Power." />
+**One AI. All Models. Infinite Power.**
 
-<br/>
+DARK AI is a **paid-first AI agent chat** (Muse-like in feel/workflow) with a
+**very limited free demo**. This repository is the public static MVP: chat-first
+UI, browser tools, bring-your-own-key (BYOK) live models for Paid users, and
+generators — deployable on GitHub Pages with no backend and no secrets.
 
-![Status](https://img.shields.io/badge/Status-LIVE-00f5ff?style=for-the-badge)
-![Models](https://img.shields.io/badge/AI_Models-47+-b400ff?style=for-the-badge)
-![License](https://img.shields.io/badge/Core_Engine-Proprietary-ff003c?style=for-the-badge)
-![Tiers](https://img.shields.io/badge/Tiers-Free_|_Paid-00f5ff?style=for-the-badge)
+Live site (intended): https://gsavla6-hue.github.io/dark-ai
 
-</div>
+## Free vs Paid
 
----
+| | Free (very limited demo) | Paid — $49/month proposed, approval-based |
+|---|---|---|
+| Chat | 5 offline demo messages/day, short answers | Unlimited chat UI + live models via your API key |
+| Models | Catalog viewing; GPT-4o-mini / Gemini / LLaMA highlighted | 47-model catalog, BYOK routing |
+| Website builder | Watermarked preview only, **no download** | Download HTML, no watermark |
+| Agent / app / QA | Preview/checklist only | n8n JSON, app starter, QA report downloads |
+| Files, memory, planner | 1 memory note; no file attach | File attach (local), memory, planner exports |
+| Voice, templates, export | 1 sample template only | Voice in/out, all templates, chat export |
 
-## ⬛ What is DARK AI?
+Paid activation in this static MVP uses an access code after approval
+(request access by email). **That code is only a front-end demo gate — it is
+not secure payment enforcement.** Anyone can read static site code. See
+“Making it truly paid” below.
 
-**DARK AI** is an omniscient intelligence engine that can do *everything* — build websites in any language, solve any problem, connect to every AI model, create automation agents, test applications, generate mobile apps and think with a developer's mind.
+Demo/owner preview code (demo-only, change/remove before real launch):
+`DARKAI-DEMO-PAID`. It is not a secret and protects nothing server-side.
 
-> 🔒 **The core AI engine is proprietary.** This repository contains the public landing page and API interface only. Access to the intelligence engine is granted after review — [Request Access →](mailto:gsavla6@gmail.com)
+## What works now (in your browser)
 
----
+- Chat-first agent UI: sidebar (New chat, local history, Free/Paid badge,
+  model + mode selectors), prompt chips, typing-feel replies.
+- Modes: General, Developer, Website Builder, Agent Builder, QA Tester,
+  Career/Job, Business (system prompts for BYOK; local demo adapts).
+- Intent routing to in-chat artifact cards: build website, create n8n agent,
+  mobile starter, QA report, task planner — plus advanced form panels.
+- Local tools: file attach (.txt/.md/.json/.csv ≤200 KB, never uploaded),
+  “remember that…” local memory, calculator, date/time, prompt improvement,
+  code snippets (incl. Selenium / Katalon / Xray guidance).
+- Model Router: 47-model catalog; Paid BYOK to any OpenAI-compatible
+  endpoint. Keys stay in your browser's local storage.
+- Voice (Paid, browser-dependent): speak replies, dictate input.
+- Access request: prefilled email to gsavla6@gmail.com
+  (subject “DARK AI Access Request”) or copy-to-clipboard. Nothing else is submitted.
 
-## ✨ Capabilities
+## Honest limits
 
-| Feature | Free | Paid |
-|---------|------|------|
-| Basic Chat & Problem Solving | ✅ | ✅ |
-| 3 AI Models (GPT-4o-mini, Gemini, LLaMA) | ✅ | ✅ |
-| Website Builder (5 pages/month) | ✅ | ✅ |
-| All 47 AI Models | ❌ | ✅ |
-| n8n Agent Creation (1-click) | ❌ | ✅ |
-| Android & iOS App Generation | ❌ | ✅ |
-| Unlimited Website Publishing | ❌ | ✅ |
-| Voice & Calling Agent | ❌ | ✅ |
-| Offline AI Engine (no API needed) | ❌ | ✅ |
-| Website Testing & Stability Reports | ❌ | ✅ |
-| Full Developer Mind Mode | ❌ | ✅ |
-| Custom AI Fine-tuning | ❌ | ✅ |
-| Priority Support | ❌ | ✅ |
+This static repo alone **cannot** “do anything”: no computer/browser control,
+no Gmail/Calendar/GitHub private access, no hosted frontier models, no phone
+calling, no server memory, no real payment enforcement. That requires the
+Phase-2 backend in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — tools,
+OAuth connectors, permissions/approvals, queues, and paid model usage.
 
----
+Roadmap claims from the original vision (hosted 47 models, unlimited
+publishing, app-generation pipeline, voice/calling agent, offline proprietary
+engine, fine-tuning) are **not provided by this static repo**; they are
+Paid/approval roadmap items needing backend + provider agreements.
 
-## 🏗️ Architecture
+## Run / deploy
 
-```
-┌─────────────────────────────────────────────────────┐
-│                   DARK AI NEXUS                     │
-│  ┌──────────────┐  ┌──────────────┐  ┌───────────┐ │
-│  │  Web Builder │  │  Code Engine │  │ Agent Hub │ │
-│  └──────────────┘  └──────────────┘  └───────────┘ │
-│  ┌──────────────────────────────────────────────┐   │
-│  │           Model Router (47 models)            │   │
-│  │  GPT-4o · Claude · Gemini · LLaMA · Mistral  │   │
-│  └──────────────────────────────────────────────┘   │
-│  ┌───────────────┐  ┌────────────────────────────┐  │
-│  │ Offline Brain │  │  Voice & Calling Interface │  │
-│  └───────────────┘  └────────────────────────────┘  │
-└─────────────────────────────────────────────────────┘
-```
+Open `index.html`, or serve the folder statically. GitHub Pages: publish this
+folder as the site root. No build step, no CDN dependencies; works offline
+after load except optional BYOK calls you configure.
 
----
+## Making it truly paid (launch checklist)
 
-## 🌐 Live Demo
+1. Backend API (FastAPI/Node) + auth (email/OAuth), user accounts.
+2. Payments: Razorpay (India/UPI) and/or Stripe; webhooks → entitlements.
+3. Server-side license/entitlement checks on every paid tool/model call;
+   never trust front-end plan flags or access codes.
+4. Server-held provider API keys, model router, per-user rate limits/quotas,
+   abuse protection, cost caps.
+5. Postgres + vector memory, file storage, tool-execution sandbox,
+   browser automation, OAuth connectors, queues/scheduled jobs.
+6. Safety/permissions/approval cards for consequential actions, audit logs,
+   observability.
+7. Terms, privacy policy, refund/cancellation policy, tax/GST handling,
+   support process.
 
-**→ [Try DARK AI Free Demo](https://gsavla6-hue.github.io/dark-ai)**
-
----
-
-## 🔐 Access Request
-
-The core intelligence engine is **not publicly available** — it is distributed only after review and approval.
-
-**To request access:**
-1. Email: [gsavla6@gmail.com](mailto:gsavla6@gmail.com)
-2. Subject: `DARK AI Access Request`
-3. Include: Your name, use case, and tier requested (Free/Paid)
-
-We respond within 24 hours.
-
----
-
-## 💰 Pricing
-
-- **Free** — $0/forever · Basic capabilities, 3 models
-- **Paid** — $49/month · All 47 models, unlimited everything, offline engine
-
----
-
-## 🛠️ Tech Stack (Public Layer)
-
-![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat&logo=html5&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat&logo=javascript&logoColor=black)
-![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat&logo=fastapi&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
-
----
-
-## 📄 License
-
-The landing page (this repository) is MIT licensed.  
-The DARK AI core engine is **proprietary and all rights reserved**.
-
----
-
-<div align="center">
-Built by <strong>Gaurav Savla</strong> · <a href="https://github.com/gsavla6-hue">@gsavla6-hue</a>
-<br/><br/>
-<em>One AI. All Models. Infinite Capabilities.</em>
-</div>
+Docs: [Architecture](docs/ARCHITECTURE.md) · [API / BYOK](docs/API.md) ·
+[Roadmap](docs/ROADMAP.md)

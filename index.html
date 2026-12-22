@@ -1,1 +1,309 @@
-<html><body><h1>DARK AI</h1></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DARK AI — The Omniscient Intelligence Engine</title>
+<meta name="description" content="DARK AI public MVP: offline demo assistant, bring-your-own-key model router, website builder, n8n agent generator, mobile starter generator and QA reports.">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="topbar">
+  <a class="brand" href="#top" aria-label="DARK AI home"><span class="mark" aria-hidden="true">⬛</span> DARK <span>AI</span></a>
+  <nav aria-label="Primary">
+    <a href="#app">App</a><a href="#models">Models</a><a href="#builder">Builder</a>
+    <a href="#pricing">Pricing</a><a href="#access">Access</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <p class="eyebrow">One AI. All Models. Infinite Power.</p>
+  <h1>DARK AI<br><span>The Omniscient Intelligence Engine</span></h1>
+  <p class="lede">A paid AI agent chat — try the very limited free demo right now in your browser: an offline demo assistant,
+  a bring-your-own-key model router, a website builder, n8n agent generator, mobile-app starter
+  generator, and website QA reports — no account, no server, no secrets sent anywhere by this page.</p>
+  <div class="hero-actions">
+    <a class="btn primary" href="#app">Start chatting</a>
+    <a class="btn" href="#builder">Build a website</a>
+    <a class="btn ghost" href="#access">Request access</a>
+  </div>
+  <ul class="pillars" aria-label="DARK AI modules">
+    <li><strong>Web Builder</strong><span>Generate a page + download HTML</span></li>
+    <li><strong>Code Engine</strong><span>Snippets incl. Selenium / Katalon / Xray</span></li>
+    <li><strong>Agent Hub</strong><span>Downloadable n8n workflow JSON</span></li>
+    <li><strong>Model Router</strong><span>47-model catalog, BYOK access</span></li>
+    <li><strong>Offline Brain</strong><span>Rule-based demo, works offline</span></li>
+    <li><strong>Voice</strong><span>Speak replies, dictate input*</span></li>
+  </ul>
+  <p class="fine">*Voice depends on your browser. This static MVP does not include a proprietary offline
+  engine, hosted paid models, or phone calling — see Pricing for what is live vs. roadmap.</p>
+</section>
+
+<p class="plan-banner" id="planBanner" role="status"></p>
+<section class="panel chat-shell" id="app" aria-labelledby="chat-h">
+  <div class="chat-layout">
+  <aside class="sidebar" aria-label="Chat sidebar">
+    <h2 id="chat-h">⬛ DARK AI Chat</h2>
+    <p><span class="badge" id="planBadge">Free demo</span></p>
+    <button class="btn primary" type="button" id="newChatBtn">＋ New chat</button>
+    <h3>History (this browser)</h3>
+    <div id="chatHistory" class="history"></div>
+    <label for="modeSelect">Mode</label>
+    <select id="modeSelect">
+      <option>General</option><option>Developer</option><option>Website Builder</option>
+      <option>Agent Builder</option><option>QA Tester</option><option>Career/Job</option><option>Business</option>
+    </select>
+    <label for="quickModel">Model</label>
+    <select id="quickModel"></select>
+    <p class="hint" id="demoRemaining"></p>
+    <button class="btn ghost" type="button" id="clearMemoryBtn">Clear memory notes</button>
+  </aside>
+  <div class="chat-main">
+  <p class="hint">Proper AI chat, paid-first. Free = <strong>very limited offline demo</strong> (5 messages/day).
+  Paid unlocks live BYOK models, in-chat tools/artifacts, files, memory, voice and exports.
+  Say “build a website for my shop”, “create an n8n agent”, “remember that…”, “plan…”.</p>
+  <div class="chips" aria-label="Suggested prompts">
+    <button type="button" class="chip" data-prompt="Build a website for my shop">Build a website for my shop</button>
+    <button type="button" class="chip" data-prompt="Create an n8n agent for lead follow-up">Create an n8n agent</button>
+    <button type="button" class="chip" data-prompt="Make a QA report for my website">Make a QA report</button>
+    <button type="button" class="chip" data-prompt="Write Selenium code for a login test">Write Selenium code</button>
+    <button type="button" class="chip" data-prompt="Plan my Dubai job search">Plan my Dubai job search</button>
+  </div>
+  <div class="chat-log" id="chatLog" role="log" aria-live="polite" aria-label="Conversation"></div>
+  <form id="chatForm" class="chat-form">
+    <label for="chatInput">Message DARK AI</label>
+    <div class="row">
+      <textarea id="chatInput" rows="3" placeholder="Try: plan my launch · Selenium login test · Katalon Xray mapping · build a website · pricing"></textarea>
+    </div>
+    <div class="row wrap">
+      <button class="btn" type="button" id="attachBtn">📎 Attach</button>
+      <input id="fileInput" type="file" accept=".txt,.md,.json,.csv" hidden>
+      <button class="btn primary" type="submit">Send ➤</button>
+      <button class="btn" type="button" id="micBtn">🎙 Dictate</button>
+      <button class="btn" type="button" id="speakBtn">🔊 Speak last reply</button>
+      <button class="btn" type="button" id="exportBtn">⬇ Export chat (.md)</button>
+      <button class="btn ghost" type="button" id="clearChatBtn">Clear chat</button>
+    </div>
+    <p class="status" id="fileChip"></p><p class="status" id="chatStatus" role="status"></p>
+  </form>
+
+  </div></div>
+  <h3>Developer Mind templates</h3>
+  <div class="row wrap">
+    <label for="templatePicker">Template</label>
+    <select id="templatePicker"></select>
+    <button class="btn" type="button" id="templateInsertBtn">Insert into chat</button>
+    <button class="btn" type="button" id="templateCopyBtn">Copy template</button>
+  </div>
+  <pre class="preview" id="templatePreview" aria-label="Template preview"></pre>
+</section>
+
+<section class="panel" aria-labelledby="tools-h">
+  <h2 id="tools-h">🧰 Tool registry — what DARK AI can do</h2>
+  <div class="price-grid">
+    <article class="price"><h3>✅ Available in browser</h3><ul>
+      <li>Offline demo chat, intent routing, artifact cards</li>
+      <li>Website / n8n / mobile / QA generators (Paid exports)</li>
+      <li>Local file reading, memory notes, task planner, calculator</li></ul></article>
+    <article class="price"><h3>🔑 Needs your API key (Paid)</h3><ul>
+      <li>Live chat with GPT / Claude / Gemini / LLaMA etc. via BYOK</li>
+      <li>File-aware answers from your chosen model</li></ul></article>
+    <article class="price"><h3>☁️ Needs DARK AI backend (roadmap)</h3><ul>
+      <li>Browser/computer control, long-running jobs</li>
+      <li>Gmail / Calendar / GitHub connectors (OAuth)</li>
+      <li>Server memory, payments, hosted models, calling</li></ul></article>
+  </div>
+  <p class="fine">“Can do anything” needs backend tools, connectors, permissions and paid model usage.
+  This static repo alone cannot control a computer or access private accounts.</p>
+</section>
+
+<section class="panel" id="models" aria-labelledby="models-h">
+  <h2 id="models-h">🧭 Model Router + Bring Your Own Key</h2>
+  <p class="hint">Free-tier highlights in this MVP are the three marked <span class="badge free">Free tier</span>:
+  GPT-4o-mini, Gemini and LLaMA — usable here via <em>your</em> provider key or the offline demo.
+  The other catalog entries need your provider key or approved paid access; this static page does not host them.</p>
+
+  <form id="settingsForm" class="grid">
+    <div>
+      <label for="baseUrl">OpenAI-compatible base URL</label>
+      <input id="baseUrl" type="url" value="https://api.openai.com/v1" autocomplete="off">
+    </div>
+    <div>
+      <label for="apiKey">API key (stored only in this browser)</label>
+      <div class="row">
+        <input id="apiKey" type="password" placeholder="sk-…" autocomplete="off">
+        <button class="btn" type="button" id="toggleKeyBtn" aria-label="Show or hide API key">Show</button>
+      </div>
+    </div>
+    <div>
+      <label for="modelId">Model ID</label>
+      <input id="modelId" type="text" value="gpt-4o-mini" autocomplete="off">
+    </div>
+    <div class="check">
+      <input id="useByok" type="checkbox">
+      <label for="useByok">Use my API key for chat (BYOK)</label>
+    </div>
+    <div class="row wrap">
+      <button class="btn primary" type="submit">Save settings</button>
+      <button class="btn ghost" type="button" id="clearKeyBtn">Clear key</button>
+    </div>
+    <p class="status" id="settingsStatus" role="status"></p>
+  </form>
+
+  <div class="row wrap">
+    <label for="modelSearch">Search catalog</label>
+    <input id="modelSearch" type="search" placeholder="e.g. claude, llama, code">
+    <span class="hint" id="modelCount"></span>
+  </div>
+  <div class="model-grid" id="modelGrid"></div>
+</section>
+
+<section class="panel" id="builder" aria-labelledby="builder-h">
+  <h2 id="builder-h">🌐 Website Builder</h2>
+  <form id="siteForm" class="grid">
+    <div><label for="siteName">Business / project name</label><input id="siteName" required value="Smart Ghar Deals"></div>
+    <div><label for="siteType">Type</label>
+      <select id="siteType"><option>Shop / deals</option><option>Portfolio</option><option>Restaurant</option>
+      <option>Agency / services</option><option>Wedding / event</option><option>Other</option></select></div>
+    <div><label for="siteTagline">Tagline</label><input id="siteTagline" value="Smart products, honest prices, delivered to your home."></div>
+    <div><label for="siteTheme">Colour theme</label>
+      <select id="siteTheme"><option value="cyan">Cyan dark</option><option value="purple">Purple dark</option>
+      <option value="gold">Gold dark</option><option value="light">Clean light</option></select></div>
+    <fieldset>
+      <legend>Sections</legend>
+      <label><input type="checkbox" name="siteSection" value="About" checked> About</label>
+      <label><input type="checkbox" name="siteSection" value="Services" checked> Services</label>
+      <label><input type="checkbox" name="siteSection" value="Gallery"> Gallery</label>
+      <label><input type="checkbox" name="siteSection" value="Pricing" checked> Pricing</label>
+      <label><input type="checkbox" name="siteSection" value="Contact" checked> Contact</label>
+    </fieldset>
+    <div class="row wrap">
+      <button class="btn primary" type="submit">Generate preview</button>
+      <button class="btn" type="button" id="downloadSiteBtn">⬇ Download HTML</button>
+    </div>
+  </form>
+  <iframe id="sitePreview" title="Generated website preview" sandbox="" class="site-frame"></iframe>
+</section>
+
+<section class="panel" aria-labelledby="agent-h">
+  <h2 id="agent-h">🤖 Agent Hub — n8n workflow generator</h2>
+  <form id="agentForm" class="grid">
+    <div><label for="agentName">Agent name</label><input id="agentName" required value="Lead Follow-up Agent"></div>
+    <div><label for="agentTrigger">Trigger</label>
+      <select id="agentTrigger"><option value="webhook">Webhook (form / API)</option>
+      <option value="schedule">Schedule (daily)</option><option value="manual">Manual</option></select></div>
+    <div><label for="agentAction">Action</label>
+      <select id="agentAction"><option value="http">Call an HTTP API</option>
+      <option value="code">Transform data (code)</option><option value="email">Send email draft step</option></select></div>
+    <div><label for="agentDest">Destination (URL, email or sheet name)</label>
+      <input id="agentDest" value="https://example.com/hook"></div>
+    <div class="row wrap">
+      <button class="btn primary" type="submit">Generate workflow</button>
+      <button class="btn" type="button" id="downloadAgentBtn">⬇ Download n8n JSON</button>
+    </div>
+  </form>
+  <pre class="preview" id="agentPreview" aria-label="n8n workflow preview"></pre>
+  <div id="agentSteps"></div>
+</section>
+
+<section class="panel" aria-labelledby="mobile-h">
+  <h2 id="mobile-h">📱 Mobile App Generator (starter)</h2>
+  <form id="mobileForm" class="grid">
+    <div><label for="appName">App name</label><input id="appName" required value="DarkAIApp"></div>
+    <div><label for="appPlatform">Platform</label>
+      <select id="appPlatform"><option value="react-native">React Native</option><option value="flutter">Flutter</option></select></div>
+    <div><label for="appFeature">Main feature</label><input id="appFeature" value="AI chat with saved history"></div>
+    <div class="row wrap">
+      <button class="btn primary" type="submit">Generate starter</button>
+      <button class="btn" type="button" id="downloadAppBtn">⬇ Download starter code</button>
+    </div>
+  </form>
+  <pre class="preview" id="mobilePreview" aria-label="Mobile starter preview"></pre>
+  <div id="mobileSteps"></div>
+</section>
+
+<section class="panel" aria-labelledby="testing-h">
+  <h2 id="testing-h">🧪 Website Testing / Stability Report</h2>
+  <p class="hint">Honest limit: this page <strong>does not remotely scan</strong> your site (browsers block
+  that with CORS). It structures the checks, scores what you tick, and generates a Markdown QA report
+  you can run through manually or with your own automation.</p>
+  <form id="testForm" class="grid">
+    <div><label for="testUrl">Website URL</label><input id="testUrl" type="url" placeholder="https://example.com"></div>
+    <fieldset id="testChecks"><legend>Checks passed</legend></fieldset>
+    <div class="row wrap">
+      <button class="btn primary" type="submit">Score + generate report</button>
+      <button class="btn" type="button" id="downloadReportBtn">⬇ Download report (.md)</button>
+    </div>
+    <p class="status" id="testScore" role="status"></p>
+  </form>
+  <pre class="preview" id="reportPreview" aria-label="QA report preview"></pre>
+</section>
+
+<section class="panel" id="pricing" aria-labelledby="pricing-h">
+  <h2 id="pricing-h">💎 Pricing</h2>
+  <div class="price-grid">
+    <article class="price">
+      <h3>Free</h3><p class="amount">$0</p>
+      <ul>
+        <li><strong>Try the demo only</strong></li>
+        <li>5 offline demo chats/day, short answers</li>
+        <li>Website preview with “Made with DARK AI Free” watermark — no download</li>
+        <li>Model catalog viewing, 1 template, 1 memory note</li>
+        <li>No live models, exports, voice, files or agent/app/QA downloads</li>
+      </ul>
+    </article>
+    <article class="price featured">
+      <h3>Paid <span class="badge">Proposed</span></h3><p class="amount">$49<span>/month</span></p>
+      <ul>
+        <li><strong>The full engine/tools</strong></li>
+        <li>Unlimited chat UI + live models via your key (47-model catalog)</li>
+        <li>In-chat artifacts + all downloads/exports, no watermark</li>
+        <li>Files, memory, planner, voice, all Developer Mind templates</li>
+        <li>Hosted models / calling / fine-tuning: roadmap, approval-only</li>
+        <li>Priority support</li>
+      </ul>
+      <p class="fine">Paid is not sold by this static page. Request access below and we reply by email.</p>
+    </article>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="activate-h">
+  <h2 id="activate-h">💎 Activate paid access</h2>
+  <p class="hint">Approved paid users: enter your access code. Honest note: on this static site the code is
+  only a front-end demo gate, <strong>not secure payment enforcement</strong>. Real launch needs backend auth,
+  Razorpay/Stripe payments and server-side entitlements (see docs).</p>
+  <form id="activateForm" class="grid">
+    <div><label for="accessCode">Access code</label><input id="accessCode" type="text" autocomplete="off" placeholder="Enter code from approval email"></div>
+    <div class="row wrap">
+      <button class="btn primary" type="submit">Activate Paid</button>
+      <button class="btn ghost" type="button" id="deactivateBtn">Deactivate / back to Free</button>
+    </div>
+    <p class="status" id="activateStatus" role="status"></p>
+  </form>
+</section>
+
+<section class="panel" id="access" aria-labelledby="access-h">
+  <h2 id="access-h">✉️ Request access</h2>
+  <form id="accessForm" class="grid">
+    <div><label for="accessName">Your name</label><input id="accessName" required autocomplete="name"></div>
+    <div><label for="accessTier">Tier</label>
+      <select id="accessTier"><option>Free</option><option>Paid $49/month (proposed)</option><option>Core engine (approval only)</option></select></div>
+    <div><label for="accessUse">Use case</label><textarea id="accessUse" rows="3" placeholder="What will you build with DARK AI?"></textarea></div>
+    <div class="row wrap">
+      <button class="btn primary" type="submit">Open prefilled email</button>
+      <button class="btn" type="button" id="copyAccessBtn">Copy request text</button>
+    </div>
+    <p class="status" id="accessStatus" role="status"></p>
+  </form>
+</section>
+</main>
+
+<footer>
+  <p>⬛ DARK AI public MVP — static, private by design. Keys never leave your browser except to the
+  endpoint <em>you</em> configure. Core engine access by approval only.</p>
+</footer>
+<script src="assets/js/app.js" defer></script>
+</body>
+</html>
