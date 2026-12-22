@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'self'">
+<title>DARK AI</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="brand">⬛ DARK AI</div>
+    <div class="tag">Premium AI Agent · $100/month</div>
+    <div id="planBadge" class="badge free">Free demo</div>
+    <div id="aiStatus" class="status">Offline demo brain</div>
+    <button id="newChat" class="btn primary">＋ New chat</button>
+    <div id="chatList" aria-label="Chat history"></div>
+    <nav>
+      <button data-panel="chat" class="nav active">💬 Chat</button>
+      <button data-panel="tools" class="nav">🧰 Tools</button>
+      <button data-panel="mcp" class="nav">🔌 MCP Server</button>
+      <button data-panel="settings" class="nav">⚙️ Settings</button>
+      <button data-panel="license" class="nav">💎 Paid $100</button>
+    </nav>
+    <div class="fine" id="demoInfo"></div>
+  </aside>
+
+  <main>
+    <section id="panel-chat" class="panel active">
+      <header>
+        <select id="mode" aria-label="Mode">
+          <option>General</option><option>Developer</option><option>Website Builder</option>
+          <option>Agent Builder</option><option>QA Tester</option><option>Career / Job</option><option>Business</option>
+        </select>
+        <select id="brain" aria-label="AI source">
+          <option value="auto">Auto (Paid: offline → cloud)</option>
+          <option value="demo">Offline demo brain (Free)</option>
+        </select>
+        <button id="exportChat" class="btn small">Export chat</button>
+        <button id="speakLast" class="btn small">🔊 Speak</button>
+      </header>
+      <div id="chips">
+        <button>Build a website for my shop</button>
+        <button>Create an n8n agent</button>
+        <button>Make a QA report</button>
+        <button>Write Selenium code</button>
+        <button>Plan my Dubai job search</button>
+        <button>What is Dark AI pricing?</button>
+      </div>
+      <div id="messages" aria-live="polite"></div>
+      <div id="attachInfo" class="fine"></div>
+      <div id="composer">
+        <label class="btn small" for="fileInput">📎 Attach</label>
+        <input id="fileInput" type="file" accept=".txt,.md,.json,.csv" hidden>
+        <button id="voiceBtn" class="btn small">🎙 Voice</button>
+        <textarea id="input" rows="2" placeholder="Ask Dark AI anything… (Paid unlocks offline local model + cloud AI + tools)"></textarea>
+        <button id="send" class="btn primary">Send</button>
+      </div>
+    </section>
+
+    <section id="panel-tools" class="panel">
+      <h2>🧰 Desktop Tools <span class="fine">(Paid)</span></h2>
+      <p class="hint">Dark AI works inside a folder you choose. Every file write and command asks your approval first.</p>
+      <div class="card">
+        <h3>Workspace folder</h3>
+        <div id="workspacePath" class="mono">No folder chosen</div>
+        <button id="chooseWorkspace" class="btn">Choose folder…</button>
+        <button id="listWorkspace" class="btn">List files</button>
+        <pre id="workspaceList"></pre>
+      </div>
+      <div class="card">
+        <h3>Generate into workspace</h3>
+        <label>Project / business name <input id="genName" value="My Business"></label>
+        <div class="row">
+          <button class="btn gen" data-kind="website">🌐 Website HTML</button>
+          <button class="btn gen" data-kind="n8n">🤖 n8n agent JSON</button>
+          <button class="btn gen" data-kind="mobile">📱 Mobile starter</button>
+          <button class="btn gen" data-kind="qa">🧪 QA report</button>
+          <button class="btn gen" data-kind="plan">🗂 Task plan</button>
+        </div>
+        <div id="toolStatus" class="fine"></div>
+      </div>
+      <div class="card">
+        <h3>Allowlisted commands</h3>
+        <p class="hint">No arbitrary shell. Each run needs your approval and runs only in the workspace.</p>
+        <div class="row">
+          <button class="btn cmd" data-cmd="git-status">git status</button>
+          <button class="btn cmd" data-cmd="node-version">node --version</button>
+          <button class="btn cmd" data-cmd="npm-test">npm test</button>
+          <button class="btn cmd" data-cmd="npm-build">npm run build</button>
+          <button class="btn cmd" data-cmd="ollama-list">ollama list</button>
+        </div>
+        <pre id="cmdOutput"></pre>
+      </div>
+      <div class="card">
+        <h3>Memory</h3>
+        <div id="memoryList" class="fine"></div>
+        <label>Remember this <input id="memoryInput" placeholder="e.g. My shop name is Smart Ghar Deals"></label>
+        <button id="addMemory" class="btn">Save memory</button>
+        <button id="clearMemory" class="btn">Clear memory</button>
+      </div>
+    </section>
+
+    <section id="panel-mcp" class="panel">
+      <h2>🔌 Dark AI MCP Server</h2>
+      <p class="hint">The sellable bundle is <strong>DARK AI desktop exe + darkai-mcp server exe</strong>.
+      The MCP server lets Claude Desktop, Cursor and other MCP clients use Dark AI tools —
+      chat with your offline local model, plan, build website/n8n/mobile/QA files, code help, memory and calculator —
+      even without internet, when a local model (Ollama / llama.cpp / LM Studio) is installed.</p>
+      <div class="card">
+        <h3>Client config (copy-ready)</h3>
+        <p class="hint">Adjust the path to where <span class="mono">darkai-mcp.exe</span> is installed. No secrets in this config.</p>
+        <pre id="mcpConfig"></pre>
+        <button id="copyMcp" class="btn primary">Copy MCP config</button>
+        <div id="mcpStatus" class="fine"></div>
+      </div>
+      <div class="card">
+        <h3>First-run offline setup</h3>
+        <ol>
+          <li>Install Ollama from ollama.com (free).</li>
+          <li>Run: <span class="mono">ollama pull llama3.1</span> (model weights download separately — size/licensing).</li>
+          <li>In Dark AI Settings → Offline AI / MCP, test the connection.</li>
+          <li>Add the MCP config above to Claude Desktop / Cursor and restart that app.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="panel-settings" class="panel">
+      <h2>⚙️ Settings</h2>
+      <div class="card">
+        <h3>Offline AI / MCP (local model — no internet needed)</h3>
+        <label>Ollama URL <input id="ollamaUrl"></label>
+        <label>Ollama model <input id="ollamaModel"></label>
+        <button id="testOllama" class="btn">Test Ollama connection</button>
+        <label>Local LLM URL (LM Studio / llama.cpp, OpenAI-compatible) <input id="localLlmUrl"></label>
+        <label>Local LLM model <input id="localLlmModel"></label>
+        <button id="testLocal" class="btn">Test local LLM connection</button>
+        <div id="localStatus" class="fine"></div>
+        <p class="hint">Model weights are downloaded separately (e.g. <span class="mono">ollama pull llama3.1</span>) because of size and licensing — they are not inside the exe.</p>
+      </div>
+      <div class="card">
+        <h3>Cloud AI (Paid)</h3>
+        <label>Dark AI server URL (Phase 2 backend) <input id="backendUrl" placeholder="https://api.your-darkai-server.example/v1"></label>
+        <label>Dark AI access token <input id="backendToken" type="password" autocomplete="off" placeholder="Leave blank to keep saved token"></label>
+        <label>BYOK base URL (OpenAI-compatible) <input id="byokBaseUrl"></label>
+        <label>BYOK API key <input id="byokKey" type="password" autocomplete="off" placeholder="Leave blank to keep saved key"></label>
+        <label>Cloud model <input id="model"></label>
+        <label>Chat routing
+          <select id="routing">
+            <option value="offline-first">Offline local model first, then cloud (Paid)</option>
+            <option value="cloud-first">Cloud first, then offline (Paid)</option>
+            <option value="demo-only">Demo brain only</option>
+          </select>
+        </label>
+        <div id="secretInfo" class="fine"></div>
+        <button id="saveSettings" class="btn primary">Save settings</button>
+        <button id="clearSecrets" class="btn">Clear saved keys</button>
+        <div id="settingsStatus" class="fine"></div>
+      </div>
+    </section>
+
+    <section id="panel-license" class="panel">
+      <h2>💎 Dark AI Paid — $100/month</h2>
+      <div class="pricing">
+        <div class="card"><h3>Free demo</h3><p class="amount">$0</p><ul>
+          <li>5 offline demo chats/day</li><li>Watermarked previews</li><li>No downloads / tools / live AI</li></ul></div>
+        <div class="card premium"><h3>Paid Premium</h3><p class="amount">$100<span>/month</span></p><ul>
+          <li>Offline local-model AI + cloud AI</li><li>Desktop tools, workspace files, commands</li>
+          <li>Website / n8n / mobile / QA generation</li><li>MCP server bundle, memory, voice, exports</li>
+          <li>Priority support</li></ul></div>
+      </div>
+      <div class="card">
+        <h3>Activate Paid</h3>
+        <p class="hint">Enter the license key you received after payment. It is validated by the Dark AI server
+        (set the server URL in Settings). Type <span class="mono">PREVIEW</span> to preview the Paid UI for this session only — that is not a license.</p>
+        <label>License key <input id="licenseKey" autocomplete="off"></label>
+        <button id="activate" class="btn primary">Activate Paid</button>
+        <button id="deactivate" class="btn">Deactivate</button>
+        <button id="requestAccess" class="btn">Request access by email</button>
+        <div id="licenseStatus" class="fine"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
