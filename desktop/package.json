@@ -1,1 +1,64 @@
-{"author":"Gaurav Savla","build":{"appId":"com.gauravsavla.darkai","copyright":"Copyright \u00a9 2026 Gaurav Savla","directories":{"output":"dist"},"files":["main.js","preload.js","renderer/**/*","assets/**/*","package.json"],"nsis":{"allowToChangeInstallationDirectory":true,"createDesktopShortcut":true,"createStartMenuShortcut":true,"oneClick":false,"perMachine":false,"shortcutName":"DARK AI"},"portable":{"artifactName":"DARK-AI-${version}-portable.${ext}"},"productName":"DARK AI","win":{"artifactName":"DARK-AI-${version}-${target}.${ext}","icon":"assets/icon.ico","target":[{"arch":["x64"],"target":"nsis"},{"arch":["x64"],"target":"portable"}]}},"description":"DARK AI \u2014 premium AI agent desktop app. Demo $10 one-time (1 day, no refund), Premium $100/month.","devDependencies":{"electron":"45.8.2","electron-builder":"26.18.0"},"license":"UNLICENSED","main":"main.js","name":"dark-ai-desktop","private":true,"scripts":{"dist":"electron-builder","dist:win":"electron-builder --win nsis portable","pack":"electron-builder --dir","start":"electron ."},"version":"1.0.0"}
+{
+  "author": "Gaurav Savla",
+  "build": {
+    "appId": "com.gauravsavla.darkai",
+    "copyright": "Copyright \u00a9 2026 Gaurav Savla",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "nsis": {
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "oneClick": false,
+      "perMachine": false,
+      "shortcutName": "DARK AI",
+      "artifactName": "DARK-AI-${version}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "DARK-AI-${version}-portable.${ext}"
+    },
+    "productName": "DARK AI",
+    "win": {
+      "artifactName": "DARK-AI-${version}-setup.${ext}",
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "nsis"
+        },
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "portable"
+        }
+      ]
+    }
+  },
+  "description": "DARK AI \u2014 premium AI agent desktop app. Demo $10 one-time (1 day, no refund), Premium $100/month.",
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "name": "dark-ai-desktop",
+  "private": true,
+  "scripts": {
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win nsis portable",
+    "pack": "electron-builder --dir",
+    "start": "electron ."
+  },
+  "version": "1.0.0"
+}
