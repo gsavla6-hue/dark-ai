@@ -11,7 +11,7 @@ Live site (intended): https://gsavla6-hue.github.io/dark-ai
 
 ## Free vs Paid
 
-| | Free (very limited demo) | Paid — $49/month proposed, approval-based |
+| | Free (very limited demo) | Paid — $100/month, approval-based |
 |---|---|---|
 | Chat | 5 offline demo messages/day, short answers | Unlimited chat UI + live models via your API key |
 | Models | Catalog viewing; GPT-4o-mini / Gemini / LLaMA highlighted | 47-model catalog, BYOK routing |

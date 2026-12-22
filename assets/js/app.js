@@ -111,7 +111,7 @@ function useDemo() {
   localStorage.setItem("darkai_demo", JSON.stringify(s));
 }
 function lockMsg(feature) {
-  return "🔒 " + feature + " is a Paid feature ($49/month proposed). Free is demo-only: " +
+  return "🔒 " + feature + " is a Paid feature ($100/month). Free is demo-only: " +
     DEMO_DAILY_LIMIT + " offline chats/day + watermarked website preview. " +
     "Activate paid access below or request access by email.";
 }
@@ -256,7 +256,7 @@ function offlineReply(qRaw) {
     "you can use Jira REST issue links, but populating Xray's Test Plan/Test Execution tables normally needs Xray's own API auth. " +
     "In Groovy, call Jira REST with Basic auth (email:token, Base64) and verify the link with a GET before reporting success." + tail;
   if (/price|pricing|cost|paid|free/.test(q)) return "Free = very limited demo: " + DEMO_DAILY_LIMIT +
-    " offline chats/day, watermarked website preview, catalog viewing. Paid ($49/month proposed, approval-based) = full tools: " +
+    " offline chats/day, watermarked website preview, catalog viewing. Paid ($100/month, approval-based) = full tools: " +
     "live BYOK models, downloads/exports, n8n JSON, app starters, QA reports, voice, all templates." + tail;
   if (/website|build.*site|landing/.test(q)) return "Use Website Builder below: name, type, tagline, theme, sections → live preview. " +
     (paid ? "Paid: download the HTML file." : "Free preview carries a watermark; HTML download is Paid.") + tail;
@@ -713,5 +713,5 @@ $("fileInput").addEventListener("change", async (e) => {
   $("fileChip").textContent = "📎 " + f.name + " attached locally (" + attachedText.length + " chars, never uploaded). Ask: summarise this file.";
 });
 renderHistory();
-addMsg("assistant", "⬛ DARK AI demo ready. Free: " + DEMO_DAILY_LIMIT + " offline chats/day. Paid ($49/month proposed) unlocks live models + all tools. Ask me about pricing, Selenium, websites, agents or apps.");
+addMsg("assistant", "⬛ DARK AI demo ready. Free: " + DEMO_DAILY_LIMIT + " offline chats/day. Paid ($100/month) unlocks live models + all tools. Ask me about pricing, Selenium, websites, agents or apps.");
 refreshPlanUI();
