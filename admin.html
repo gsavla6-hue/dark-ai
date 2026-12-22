@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>DARK AI — Owner Admin Console</title>
+<style>
+:root{--bg:#05070d;--panel:#0b1020;--panel2:#101830;--text:#e8ecf8;--muted:#b3c0de;
+--cyan:#22d3ee;--purple:#a78bfa;--gold:#fbbf24;--border:#24305c;--ok:#34d399;--bad:#f87171;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#2a1b5e 0,transparent 60%),
+radial-gradient(800px 450px at 0 0,#07304a 0,transparent 55%),var(--bg);
+color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--cyan)} :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.topbar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:1rem;
+padding:.8rem clamp(1rem,4vw,3rem);background:rgba(5,7,13,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+.brand{font-weight:900;letter-spacing:.12em;color:var(--text);text-decoration:none}.brand span{color:var(--gold)}
+.topbar nav{display:flex;gap:1rem;flex-wrap:wrap}.topbar nav a{color:var(--muted);text-decoration:none}
+.topbar nav a:hover{color:var(--cyan)}
+main{max-width:1150px;margin:0 auto;padding:1.5rem clamp(1rem,4vw,2rem) 3rem}
+h1{font-size:clamp(1.8rem,4vw,2.6rem);margin:.3rem 0}
+h1 span{background:linear-gradient(90deg,var(--gold),var(--purple));-webkit-background-clip:text;background-clip:text;color:transparent}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--border);
+border-radius:var(--radius);padding:1.2rem;margin:1rem 0}
+.hint{color:var(--muted)} .status{min-height:1.4em;color:var(--muted)} .status.err{color:var(--bad)} .status.ok{color:var(--ok)}
+.grid{display:grid;gap:.9rem} .row{display:flex;gap:.7rem;align-items:center}.wrap{flex-wrap:wrap}
+label{display:block;color:var(--muted);font-size:.92rem;margin-bottom:.25rem}
+input,select,textarea{width:100%;padding:.65rem .8rem;border-radius:10px;border:1px solid var(--border);
+background:#070b18;color:var(--text);font:inherit}
+.btn{display:inline-block;border:1px solid var(--border);background:var(--panel2);color:var(--text);
+padding:.6rem 1.1rem;border-radius:999px;cursor:pointer;text-decoration:none;font:inherit}
+.btn:hover{border-color:var(--cyan)} .btn.primary{background:linear-gradient(90deg,#7c3aed,#db2777);border:0;font-weight:700}
+.btn.danger{border-color:#7f1d1d;color:#fecaca}.btn.small{padding:.3rem .8rem;font-size:.9rem}
+.btn[disabled]{opacity:.55;cursor:wait}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.9rem}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:1rem}
+.card .num{font-size:2rem;font-weight:900;line-height:1.1}.card .lbl{color:var(--muted);font-size:.9rem}
+.card.gold .num{color:var(--gold)}.card.ok .num{color:var(--ok)}.card.bad .num{color:var(--bad)}.card.cy .num{color:var(--cyan)}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:.9rem}
+@media(max-width:700px){.filters{grid-template-columns:1fr}}
+.tablewrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{padding:.55rem .6rem;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:700;white-space:nowrap}
+.badge{display:inline-block;padding:.1rem .55rem;border-radius:999px;border:1px solid var(--border);font-size:.82rem}
+.badge.paid{color:var(--gold);border-color:#92600a}.badge.demo{color:var(--cyan)}
+.badge.active{color:var(--ok)}.badge.expired{color:var(--muted)}.badge.revoked{color:var(--bad)}
+code{word-break:break-all} .mono{font-family:ui-monospace,Consolas,monospace;font-size:.85rem}
+.hidden{display:none!important}
+footer{color:var(--muted);text-align:center;padding:1.5rem}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./">⬛ DARK AI <span>ADMIN</span></a>
+  <nav>
+    <a href="./">Main site</a>
+    <a href="https://dashboard.render.com" target="_blank" rel="noopener">Render</a>
+    <a href="https://github.com/gsavla6-hue/dark-ai/actions" target="_blank" rel="noopener">GitHub Actions</a>
+    <button class="btn small hidden" id="logoutBtn" type="button">Logout</button>
+  </nav>
+</header>
+<main>
+  <h1>👑 Owner <span>Admin Console</span></h1>
+  <p class="hint">Monitor DARK AI users, licenses and downloads. Owner only — login is checked by the
+  license server; your password is never stored in this page or browser storage.</p>
+  <p class="status" id="healthStatus" role="status">Checking server health…</p>
+
+  <section class="panel" id="loginPanel" aria-labelledby="login-h">
+    <h2 id="login-h">Admin login</h2>
+    <form id="loginForm" class="grid">
+      <div><label for="adminUsername">Admin username</label>
+        <input id="adminUsername" type="text" autocomplete="username" required placeholder="Admin username"></div>
+      <div><label for="adminPassword">Admin password</label>
+        <input id="adminPassword" type="password" autocomplete="current-password" required placeholder="Admin password"></div>
+      <div class="row wrap"><button class="btn primary" id="loginBtn" type="submit">Login to Admin Console</button></div>
+      <p class="hint">First login may take ~50 seconds: the free Render server sleeps when idle and needs to wake up. Please wait, do not refresh repeatedly.</p>
+      <p class="status" id="loginStatus" role="status"></p>
+    </form>
+  </section>
+
+  <div id="dashboard" class="hidden">
+    <section aria-label="Statistics">
+      <div class="row wrap" style="justify-content:space-between">
+        <h2>📊 Overview</h2>
+        <button class="btn" id="refreshBtn" type="button">↻ Refresh</button>
+      </div>
+      <div class="cards" id="statCards"></div>
+      <p class="status" id="statsStatus" role="status"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="issue-h">
+      <h2 id="issue-h">🎟️ Issue license (after verifying PayPal payment)</h2>
+      <form id="issueForm" class="grid">
+        <div class="filters">
+          <div><label for="issueEmail">Buyer email</label><input id="issueEmail" type="email" required placeholder="buyer@example.com"></div>
+          <div><label for="issuePlan">Plan</label>
+            <select id="issuePlan"><option value="demo">Demo — $10 / 1 day</option><option value="paid">Paid — $100 / month</option></select></div>
+          <div><label for="issueAmount">Amount USD</label><input id="issueAmount" type="number" min="0" step="0.01" value="10" required></div>
+        </div>
+        <div><label for="issueTxn">PayPal transaction ID</label><input id="issueTxn" type="text" placeholder="Transaction ID from receipt"></div>
+        <div class="row wrap"><button class="btn primary" id="issueBtn" type="submit">Issue license key</button></div>
+        <p class="status" id="issueStatus" role="status"></p>
+        <div id="issueResult" class="hidden">
+          <label for="issueKey">License key (email this to the buyer, keep private)</label>
+          <textarea id="issueKey" rows="3" readonly></textarea>
+          <label for="issueEmailText">Activation email (copy &amp; send)</label>
+          <textarea id="issueEmailText" rows="10" readonly></textarea>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="users-h">
+      <h2 id="users-h">👥 Users &amp; licenses</h2>
+      <p class="hint">Buyer identity is shown as a hashed subject ID only — raw emails are not exposed by this console.</p>
+      <div class="filters">
+        <div><label for="searchBox">Search (subject, txn, jti)</label><input id="searchBox" type="search" placeholder="Search…"></div>
+        <div><label for="planFilter">Plan</label>
+          <select id="planFilter"><option value="">All plans</option><option value="demo">Demo</option><option value="paid">Paid</option></select></div>
+        <div><label for="statusFilter">Status</label>
+          <select id="statusFilter"><option value="">All statuses</option><option value="active">Active</option><option value="expired">Expired</option><option value="revoked">Revoked</option></select></div>
+      </div>
+      <p class="status" id="usersStatus" role="status"></p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>User (hashed)</th><th>Plan</th><th>Status</th><th>Issued</th><th>Expires</th>
+        <th>Uses</th><th>Downloads</th><th>Amount / Txn</th><th>Action</th></tr></thead>
+        <tbody id="usersBody"></tbody>
+      </table></div>
+    </section>
+  </div>
+</main>
+<footer>DARK AI Owner Admin Console · Demo $10/1 day/no refund · Paid $100/month ·
+Free Render note: records reset on redeploy/restart until a persistent disk/database is added.</footer>
+<script src="assets/js/admin.js" defer></script>
+</body>
+</html>

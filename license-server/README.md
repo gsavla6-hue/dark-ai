@@ -35,9 +35,11 @@ revocation, duplicate-transaction checks and the admin list.
 | `GET /download` | — | Buyer page: paste Paid key, choose file (POST, key never in URL) |
 | `POST /download` | license | Form/JSON `{ licenseKey, file }` → file/redirect directly |
 | `POST /admin/login` | `ADMIN_USERNAME` + `ADMIN_PASSWORD` env | `{ username, password }` → signed Paid license key (31 days, full features). Fail-closed `503` if `ADMIN_PASSWORD` unset; rate-limited; credentials never logged. Password lives only in host secret env, never in git |
-| `POST /admin/issue` | Bearer `ADMIN_TOKEN` | `{ email, plan, paypalTxnId, amountUsd }` → `201 { licenseKey, plan, expiresAt, jti, activationEmail }`. Amount must match plan ($10/$100) unless `overrideAmount:true`; duplicate txn → `409` unless `allowDuplicateTxn:true` |
+| `POST /admin/issue` | Bearer `ADMIN_TOKEN` or admin login key | `{ email, plan, paypalTxnId, amountUsd }` → `201 { licenseKey, plan, expiresAt, jti, activationEmail }`. Amount must match plan ($10/$100) unless `overrideAmount:true`; duplicate txn → `409` unless `allowDuplicateTxn:true` |
 | `POST /admin/revoke` | Bearer | `{ jti }` or `{ licenseKey }` |
 | `GET /admin/licenses` | Bearer | List records (no keys/secrets) |
+| `GET /admin/stats` | Bearer | Counts: total/demo/paid/active/expired/revoked, issued 24h/7d, download tokens, recorded revenue |
+| `GET /admin/users` | Bearer | Users/licenses with hashed subject only (no raw emails), plan/status/uses/downloads/txn |
 
 Security: timing-safe admin compare, per-IP rate limit
 (`RATE_LIMIT_PER_MINUTE`, default 60), 16 KB body limit, CORS allowlist
@@ -135,3 +137,14 @@ Replace manual PayPal + JSON store with Supabase (auth/Postgres) + Paddle
 signed download URLs from R2/S3, per-use Demo metering, and automated
 renewal/cancel/revoke. Keep the `/license/validate` contract so existing
 web/desktop/MCP clients keep working.
+
+
+## Owner Admin Console
+
+Separate page `admin.html` (repo root, linked as "Owner Admin Console" from the
+main site): owner logs in with `ADMIN_USERNAME`/`ADMIN_PASSWORD`, the returned
+signed admin key (sessionStorage only) authorizes `/admin/stats`, `/admin/users`,
+`/admin/issue` and `/admin/revoke`. Dashboard shows stat cards, searchable
+users/licenses table, issue-license form and revoke. Limitations: hashed buyer
+identity only, no payment data beyond the PayPal txn ID entered at issue, and on
+free Render (no persistent disk) records/download counters reset on redeploy.

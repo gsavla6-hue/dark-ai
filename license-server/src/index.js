@@ -113,9 +113,12 @@ function loadStore(dataFile) {
   try {
     const raw = fs.readFileSync(dataFile, "utf8");
     const data = JSON.parse(raw);
-    if (data && Array.isArray(data.licenses)) return data;
+    if (data && Array.isArray(data.licenses)) {
+      if (!data.meta || typeof data.meta !== "object") data.meta = { downloadTokensIssued: 0, lastDownloadAt: null };
+      return data;
+    }
   } catch { /* missing/corrupt -> start empty; signed keys still validate */ }
-  return { licenses: [] };
+  return { licenses: [], meta: { downloadTokensIssued: 0, lastDownloadAt: null } };
 }
 function saveStore(dataFile, store) {
   fs.mkdirSync(path.dirname(dataFile), { recursive: true });
@@ -152,11 +155,13 @@ function issueLicense(cfg, store, input) {
   };
   const licenseKey = signToken(cfg.licenseSecret, "DARKAI", payload);
   const record = {
-    jti: payload.jti, email, plan,
+    jti: payload.jti, email, subjectHash: payload.sub, plan,
     issuedAt: new Date(iat).toISOString(),
     expiresAt: new Date(exp).toISOString(),
     paypalTxnId: txn || null,
     amountUsd: Number.isFinite(amount) ? amount : expected,
+    maxUses: payload.maxUses, validateCount: 0, lastValidatedAt: null,
+    downloadTokensIssued: 0, lastDownloadAt: null,
     revoked: false, revokedAt: null
   };
   store.licenses.push(record);
@@ -231,6 +236,50 @@ function activationEmail(cfg, record, licenseKey) {
   ].join("\n");
 }
 
+/* Admin-console views. /admin/users exposes only the hashed subject,
+   never the raw buyer email stored in the record. */
+function licenseStatus(cfg, l) {
+  if (l.revoked) return "revoked";
+  return cfg.now() >= Date.parse(l.expiresAt) ? "expired" : "active";
+}
+function adminStats(cfg, store) {
+  const now = cfg.now();
+  const day = 24 * 60 * 60 * 1000;
+  const count = (fn) => store.licenses.filter(fn).length;
+  const recordDownloads = store.licenses.reduce((n, l) => n + (l.downloadTokensIssued || 0), 0);
+  const lastDownloads = store.licenses.map((l) => l.lastDownloadAt).filter(Boolean)
+    .concat(store.meta && store.meta.lastDownloadAt ? [store.meta.lastDownloadAt] : []).sort();
+  return {
+    totalLicenses: store.licenses.length,
+    demo: count((l) => l.plan === "demo"),
+    paid: count((l) => l.plan === "paid"),
+    active: count((l) => licenseStatus(cfg, l) === "active"),
+    expired: count((l) => licenseStatus(cfg, l) === "expired"),
+    revoked: count((l) => !!l.revoked),
+    issuedLast24h: count((l) => now - Date.parse(l.issuedAt) < day),
+    issuedLast7d: count((l) => now - Date.parse(l.issuedAt) < 7 * day),
+    downloadTokensIssued: recordDownloads + ((store.meta && store.meta.downloadTokensIssued) || 0),
+    lastDownloadAt: lastDownloads.length ? lastDownloads[lastDownloads.length - 1] : null,
+    revenueUsdRecorded: store.licenses.reduce((n, l) => n + (Number(l.amountUsd) || 0), 0),
+    serverTime: new Date(now).toISOString()
+  };
+}
+function adminUsers(cfg, store) {
+  return store.licenses.map((l) => ({
+    jti: l.jti,
+    subjectHash: l.subjectHash || (l.email ? emailHash(l.email) : null),
+    plan: l.plan, status: licenseStatus(cfg, l),
+    issuedAt: l.issuedAt, expiresAt: l.expiresAt,
+    uses: l.validateCount || 0,
+    maxUses: l.maxUses !== undefined ? l.maxUses : (l.plan === "demo" ? DEMO_MAX_USES : null),
+    lastValidatedAt: l.lastValidatedAt || null,
+    downloadTokensIssued: l.downloadTokensIssued || 0,
+    lastDownloadAt: l.lastDownloadAt || null,
+    paypalTxnId: l.paypalTxnId || null,
+    amountUsd: l.amountUsd, revoked: !!l.revoked, revokedAt: l.revokedAt || null
+  }));
+}
+
 /* ---------------- HTTP server ---------------- */
 function createServer(cfg) {
   cfg = Object.assign(configFromEnv({}), cfg || {});
@@ -295,10 +344,33 @@ function createServer(cfg) {
       req.on("error", reject);
     });
   }
+  /* Admin endpoints accept EITHER the generated Bearer ADMIN_TOKEN OR
+     the signed admin license key from POST /admin/login (admin:true,
+     Paid, unexpired, unrevoked) — so the owner can use the Admin
+     Console with just username/password. */
   function isAdmin(req) {
     const auth = String(req.headers.authorization || "");
-    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-    return token.length > 0 && timingSafeStringEqual(token, cfg.adminToken);
+    const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    if (!token) return false;
+    if (timingSafeStringEqual(token, cfg.adminToken)) return true;
+    const payload = verifyToken(cfg.licenseSecret, "DARKAI", token);
+    if (!payload || payload.admin !== true || payload.plan !== "paid") return false;
+    if (!Number.isFinite(payload.exp) || cfg.now() >= payload.exp) return false;
+    const record = store.licenses.find((l) => l.jti === payload.jti);
+    return !(record && record.revoked);
+  }
+  function trackDownload(jti) {
+    const at = new Date(cfg.now()).toISOString();
+    const record = store.licenses.find((l) => l.jti === jti);
+    if (record) {
+      record.downloadTokensIssued = (record.downloadTokensIssued || 0) + 1;
+      record.lastDownloadAt = at;
+    } else {
+      if (!store.meta) store.meta = { downloadTokensIssued: 0, lastDownloadAt: null };
+      store.meta.downloadTokensIssued = (store.meta.downloadTokensIssued || 0) + 1;
+      store.meta.lastDownloadAt = at;
+    }
+    try { saveStore(cfg.dataFile, store); } catch { /* tracking must not block downloads */ }
   }
   function keyFrom(body) {
     return String((body && (body.licenseKey || body.code || body.key || body.license_key)) || "").trim();
@@ -355,6 +427,14 @@ function createServer(cfg) {
         if (rateLimited(req, "validate")) return send(res, 429, { valid: false, plan: "none", error: "Too many requests. Try again in a minute." });
         const body = await readBody(req);
         const result = checkLicense(cfg, store, keyFrom(body));
+        if (result.valid && result.jti) {
+          const record = store.licenses.find((l) => l.jti === result.jti);
+          if (record) {
+            record.validateCount = (record.validateCount || 0) + 1;
+            record.lastValidatedAt = new Date(cfg.now()).toISOString();
+            try { saveStore(cfg.dataFile, store); } catch { /* non-blocking */ }
+          }
+        }
         return send(res, result.valid ? 200 : 401, result);
       }
 
@@ -369,6 +449,7 @@ function createServer(cfg) {
           return send(res, 403, { valid: false, plan: lic.plan, error: "Downloads are Paid only ($100/month). Demo is in-app/watermarked preview only, no downloads, no refund. Upgrade: pay via PayPal to " + PAYPAL_EMAIL + " and email the receipt to " + SUPPORT_EMAIL + "." });
         }
         const now = cfg.now();
+        trackDownload(lic.jti);
         const token = signToken(cfg.licenseSecret, "DARKAID", {
           typ: "download", file, plan: "paid", jti: lic.jti,
           licenseExp: lic.exp, iat: now, exp: now + DOWNLOAD_TOKEN_MS
@@ -433,7 +514,7 @@ function createServer(cfg) {
 
       if (route.startsWith("/admin/")) {
         if (rateLimited(req, "admin")) return send(res, 429, { error: "Too many requests." });
-        if (!isAdmin(req)) return send(res, 401, { error: "Admin authorization required (Bearer ADMIN_TOKEN)." });
+        if (!isAdmin(req)) return send(res, 401, { error: "Admin authorization required (Bearer ADMIN_TOKEN or admin login key)." });
 
         if (req.method === "POST" && route === "/admin/issue") {
           const body = await readBody(req);
@@ -462,11 +543,21 @@ function createServer(cfg) {
           saveStore(cfg.dataFile, store);
           return send(res, 200, { revoked: true, jti: record.jti, email: record.email, plan: record.plan });
         }
+        if (req.method === "GET" && route === "/admin/stats") {
+          return send(res, 200, { stats: adminStats(cfg, store) });
+        }
+        if (req.method === "GET" && route === "/admin/users") {
+          return send(res, 200, { users: adminUsers(cfg, store) });
+        }
         if (req.method === "GET" && route === "/admin/licenses") {
           return send(res, 200, { licenses: store.licenses.map((l) => ({
-            jti: l.jti, email: l.email, plan: l.plan, issuedAt: l.issuedAt,
+            jti: l.jti, email: l.email, subjectHash: l.subjectHash || (l.email ? emailHash(l.email) : null),
+            plan: l.plan, status: licenseStatus(cfg, l), issuedAt: l.issuedAt,
             expiresAt: l.expiresAt, paypalTxnId: l.paypalTxnId,
-            amountUsd: l.amountUsd, revoked: l.revoked
+            amountUsd: l.amountUsd, revoked: l.revoked,
+            validateCount: l.validateCount || 0,
+            downloadTokensIssued: l.downloadTokensIssued || 0,
+            lastDownloadAt: l.lastDownloadAt || null
           })) });
         }
         return send(res, 404, { error: "Unknown admin route." });
@@ -516,6 +607,6 @@ if (require.main === module) {
 
 module.exports = {
   createServer, configFromEnv, issueLicense, checkLicense,
-  signToken, verifyToken, activationEmail, loadStore, saveStore,
+  signToken, verifyToken, activationEmail, loadStore, saveStore, adminStats, adminUsers,
   DEMO_PRICE_USD, PAID_PRICE_USD, DEMO_DURATION_MS, PAID_DURATION_MS, DEMO_MAX_USES
 };

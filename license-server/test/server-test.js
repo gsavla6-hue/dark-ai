@@ -145,6 +145,37 @@ async function main() {
     r = await post("/download/token", { licenseKey: adminKey, file: "desktop" });
     ok("admin key gets paid download token", r.status === 200 && r.json.plan === "paid");
 
+    // admin console: admin login key authorizes stats/users/issue/revoke
+    const adminKeyAuth = { "Content-Type": "application/json", Authorization: "Bearer " + adminKey };
+    r = await fetch(base + "/admin/stats", { headers: adminKeyAuth });
+    let stats = (await r.json()).stats;
+    ok("admin key -> GET /admin/stats", r.status === 200 && stats.totalLicenses === 2 &&
+      stats.demo === 1 && stats.paid === 1 && stats.revoked === 1 && stats.expired === 1 && stats.active === 0);
+    ok("stats issued windows + downloads tracked", stats.issuedLast24h === 0 && stats.issuedLast7d === 2 &&
+      stats.downloadTokensIssued === 2 && !!stats.lastDownloadAt);
+    r = await fetch(base + "/admin/users", { headers: adminKeyAuth });
+    const usersBody = await r.json();
+    ok("admin key -> GET /admin/users hashed only", r.status === 200 && usersBody.users.length === 2 &&
+      usersBody.users.every((u) => u.subjectHash && u.subjectHash.length === 32) &&
+      !JSON.stringify(usersBody).includes("@buyer.test"));
+    ok("users show plan/status/txn/uses", usersBody.users.some((u) => u.plan === "paid" &&
+      u.status === "revoked" && u.paypalTxnId === "TXN-PAID-1" && u.downloadTokensIssued === 1) &&
+      usersBody.users.some((u) => u.plan === "demo" && u.status === "expired" && u.maxUses === 50));
+    r = await fetch(base + "/admin/licenses", { headers: adminKeyAuth });
+    ok("admin key -> GET /admin/licenses", r.status === 200 && (await r.json()).licenses.length === 2);
+    const issued2 = await post("/admin/issue",
+      { email: "console@buyer.test", plan: "demo", paypalTxnId: "TXN-CONSOLE-1", amountUsd: 10 }, adminKeyAuth);
+    ok("admin key -> POST /admin/issue", issued2.status === 201 && !!issued2.json.licenseKey);
+    r = await post("/admin/revoke", { jti: issued2.json.jti }, adminKeyAuth);
+    ok("admin key -> POST /admin/revoke", r.status === 200 && r.json.revoked === true);
+    // a normal Paid key is NOT admin
+    const paid2 = await post("/admin/issue",
+      { email: "normal@buyer.test", plan: "paid", paypalTxnId: "TXN-PAID-2", amountUsd: 100 }, admin);
+    r = await fetch(base + "/admin/stats", { headers: { Authorization: "Bearer " + paid2.json.licenseKey } });
+    ok("normal paid key -> /admin/stats 401", r.status === 401);
+    r = await fetch(base + "/admin/users");
+    ok("no auth -> /admin/users 401", r.status === 401);
+
     console.log("\n" + passed + " passed, 0 failed");
   } finally {
     server.close();
