@@ -61,6 +61,8 @@ Pay to this exact PayPal email:
 
 ## `gsavla1234@gmail.com`
 
+**Scan to pay with PayPal:** the DARK AI website and desktop app show the official PayPal QR scanner in the payment section — scan it with your phone/PayPal app, or pay the email above. Send **$10** for Demo (1 day, no refund) or **$100** for Full Paid (1 month), write your email + plan in the PayPal note, then email the receipt/transaction ID to **gsavla6@gmail.com** for manual activation.
+
 | Plan | Amount to send |
 |---|---|
 | Demo — 1 day, no refund | **$10 USD** |
@@ -68,7 +70,7 @@ Pay to this exact PayPal email:
 
 ### Payment steps
 
-1. Open PayPal and choose **Send** / **Pay for goods or services** as applicable in your country.
+1. Scan the PayPal QR code shown in the DARK AI website/app payment section, **or** open PayPal and choose **Send** / **Pay for goods or services** as applicable in your country.
 2. Enter the recipient email carefully: **`gsavla1234@gmail.com`**
    - Check the spelling letter by letter before sending. Payments sent to a wrong email cannot be activated by us.
 3. Enter the exact amount in **USD**: **$10** for Demo or **$100** for Full Paid.

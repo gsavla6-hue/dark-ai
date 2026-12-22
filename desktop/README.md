@@ -22,7 +22,7 @@ to Premium. The Demo banner/badge shows uses remaining and time remaining.
 
 ## How to pay and get activated (current manual route)
 
-1. Pay via **PayPal to `gsavla1234@gmail.com`**:
+1. Pay via **PayPal to `gsavla1234@gmail.com`**, or **scan to pay with PayPal** using the QR scanner shown in the app payment panel (`assets/paypal-qr.jpg`):
    - Demo: **$10 one-time** (1 day, no refund), or
    - Premium: **$100** for the first month ($100/month after that).
 2. In the PayPal note, include: **buyer email, plan** (Demo $10 /

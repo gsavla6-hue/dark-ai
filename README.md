@@ -31,7 +31,7 @@ using the Demo.
 
 ## How to pay now (manual PayPal)
 
-**Pay via PayPal to: `gsavla1234@gmail.com`**
+**Pay via PayPal to: `gsavla1234@gmail.com`** — or **scan to pay with PayPal** using the QR scanner shown in the website payment section (`assets/paypal-qr.jpg`).
 
 1. Send **$10** (Demo, 1 day only, **no refund**) or **$100** (Paid, 1 month).
 2. In the PayPal note include: **your email**, **plan** (Demo $10 or Paid
