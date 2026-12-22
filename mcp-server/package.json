@@ -1,1 +1,29 @@
-{"bin":{"darkai-mcp":"src/index.js"},"description":"DARK AI MCP Server — offline-first AI tools for MCP clients (Claude Desktop, Cursor, VS Code). Local model via Ollama/LM Studio/llama.cpp, offline demo brain fallback. Paid $100/month premium, very limited free demo.","devDependencies":{"@yao-pkg/pkg":"^5.11.0"},"engines":{"node":">=18"},"license":"UNLICENSED","main":"src/index.js","name":"darkai-mcp","pkg":{"outputPath":"dist","scripts":["src/index.js"]},"private":true,"scripts":{"build:win":"pkg . --targets node20-win-x64 --output dist/darkai-mcp.exe","build:win:portable":"pkg . --targets node20-win-x64 --output dist/darkai-mcp.exe","start":"node src/index.js","test":"node test/protocol-test.js"},"version":"1.0.0"}
+{
+  "name": "darkai-mcp",
+  "version": "1.0.0",
+  "description": "DARK AI MCP Server \u2014 paid offline-first AI tools for MCP clients (Claude Desktop, Cursor, VS Code). Demo $10 one-time / 1 day / 50 calls / no refund, use-only watermarked previews with no downloads; Full Paid $100/month unlocks all downloads/exports. Download links are sent after payment verification. Local model via Ollama/LM Studio/llama.cpp, offline demo brain fallback. Everything is paid; locked without entitlement except status diagnostics.",
+  "main": "src/index.js",
+  "bin": {
+    "darkai-mcp": "src/index.js"
+  },
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build:win": "pkg . --targets node20-win-x64 --output dist/darkai-mcp.exe",
+    "build:win:portable": "pkg . --targets node20-win-x64 --output dist/darkai-mcp.exe",
+    "start": "node src/index.js",
+    "test": "node test/protocol-test.js"
+  },
+  "devDependencies": {
+    "@yao-pkg/pkg": "^5.11.0"
+  },
+  "pkg": {
+    "outputPath": "dist",
+    "scripts": [
+      "src/index.js"
+    ]
+  }
+}

@@ -1,49 +1,113 @@
-# ⬛ DARK AI — Paid AI Agent Chat
+# ⬛ DARK AI — Paid AI Agent Chat (Everything Paid)
 
 **One AI. All Models. Infinite Power.**
 
-DARK AI is a **paid-first AI agent chat** (Muse-like in feel/workflow) with a
-**very limited free demo**. This repository is the public static MVP: chat-first
-UI, browser tools, bring-your-own-key (BYOK) live models for Paid users, and
-generators — deployable on GitHub Pages with no backend and no secrets.
+DARK AI is a **paid AI agent chat** (Muse-like in feel/workflow) with **no
+unpaid tier**: chat and tools stay locked until you pay and your access is
+activated. This repository is the public static MVP: chat-first UI, browser
+tools, bring-your-own-key (BYOK) live models for Paid users, and generators —
+deployable on GitHub Pages with no backend and no secrets.
 
 Live site (intended): https://gsavla6-hue.github.io/dark-ai
 
-## Free vs Paid
+## Pricing — Demo vs Paid
 
-| | Free (very limited demo) | Paid — $100/month, approval-based |
+| | Demo — $10 one-time | Paid — $100/month premium |
 |---|---|---|
-| Chat | 5 offline demo messages/day, short answers | Unlimited chat UI + live models via your API key |
-| Models | Catalog viewing; GPT-4o-mini / Gemini / LLaMA highlighted | 47-model catalog, BYOK routing |
+| Validity | **1 day only** (24 hours from activation) | Monthly; cancel anytime |
+| Refund | **No refund** | No refund for the current period unless required by law/payment provider |
+| Chat | 50 total chats/tool uses in that day; offline demo brain / limited local model, short answers | Unlimited chat UI + live models via your API key |
+| Models | Catalog viewing; Demo models (GPT-4o-mini / Gemini / LLaMA) marked “Included in Demo” | 47-model catalog, BYOK routing |
 | Website builder | Watermarked preview only, **no download** | Download HTML, no watermark |
+| Downloads/exports | **None** — use in app only (website, n8n, mobile, QA, plan, chat export, template copy all locked) | **All downloads/exports** unlocked |
 | Agent / app / QA | Preview/checklist only | n8n JSON, app starter, QA report downloads |
-| Files, memory, planner | 1 memory note; no file attach | File attach (local), memory, planner exports |
-| Voice, templates, export | 1 sample template only | Voice in/out, all templates, chat export |
+| Files, memory, planner | 5 memory notes; no file attach | File attach (local), unlimited memory, planner exports |
+| Voice, templates, export | 1 Demo template only | Voice in/out, all templates, chat export |
 
-Paid activation in this static MVP uses an access code after approval
-(request access by email). **That code is only a front-end demo gate — it is
-not secure payment enforcement.** Anyone can read static site code. See
-“Making it truly paid” below.
+Before activation, only the landing page, pricing, access request, plan
+status and model catalog are visible — chat/tools are locked with
+“Pay $10 for Demo access” / “$100/month Paid” prompts. You must pay before
+using the Demo.
 
-The owner preview code is **not published in this repository** (only its
-SHA-256 hash is in the code). It protects nothing server-side.
+## How to pay now (manual PayPal)
 
-## What works now (in your browser)
+**Pay via PayPal to: `gsavla1234@gmail.com`**
 
-- Chat-first agent UI: sidebar (New chat, local history, Free/Paid badge,
-  model + mode selectors), prompt chips, typing-feel replies.
+1. Send **$10** (Demo, 1 day only, **no refund**) or **$100** (Paid, 1 month).
+2. In the PayPal note include: **your email**, **plan** (Demo $10 or Paid
+   $100/month), and your **DARK AI username/email for activation**.
+3. Email receipt/screenshot + **transaction ID** to **gsavla6@gmail.com**.
+4. Activation is **manual after payment verification** — it is **not instant
+   automatic activation**. You receive activation instructions by email.
+
+Automated checkout (Paddle global / Razorpay India) plus the Phase 2 license
+server arrive later; until then the manual PayPal route above is the current
+payment route.
+
+## Downloads only after payment
+
+Once paid, then only downloads are allowed. **Demo ($10 / 1 day) is use in
+app only**: watermarked previews, no full file downloads — website HTML,
+n8n JSON, mobile starter, QA report, plan file, chat export and template
+copy are all locked in Demo and before activation. **Paid ($100/month)
+unlocks all downloads/exports.** There are no public direct download links
+(including no public .exe links) in this UI/README: **download links are
+sent after payment verification** (manual PayPal route now; signed/private
+URLs in Phase 2). Public GitHub Actions artifacts/Releases are **not** a
+customer download route.
+
+> Owner honesty note: public GitHub artifacts/releases are not a secure
+> paywall, and this static lock does not protect already-public .exe files.
+> Real enforcement needs a private repo/private release or backend
+> signed/private URLs issued only after payment verification.
+
+> Seller note: ensure the PayPal account is eligible for international /
+> business payments in India and follow PayPal, FEMA and tax rules. Buyers
+> should not use the friends/family option for a commercial purchase if
+> PayPal requires goods/services for it.
+
+## Activation & the static gate (honest limits)
+
+- Plan states are `none` / `demo` / `paid` (`darkai_plan` in localStorage;
+  legacy unpaid state migrates to `none`). Demo state stores activation and
+  expiry timestamps plus the use count (`darkai_demo`): 50 total uses,
+  locked when expired (after 24 hours) or exhausted, with remaining
+  uses/time shown in the banner/badge.
+- Customer Demo/Paid codes are **separate entitlements** validated in Phase 2
+  by the license server: `POST /license/validate` returns plan `demo`/`paid`
+  plus expiry, enforced server-side. The access-code field on this static
+  page is designed for that flow.
+- **No universal customer code exists in this static MVP**, and entering a
+  customer code here does not grant access. Demo/Paid customers get access
+  after payment verification + email approval (manual activation above).
+- The owner-preview code is **not published in this repository** (only its
+  SHA-256 hash is in the code). It opens the Paid UI for the owner only, is
+  labelled “Owner preview”, and protects nothing server-side.
+- **This front-end gate is not secure payment enforcement.** Anyone can read
+  static site code or edit localStorage. See “Making it truly paid” below.
+
+## What works now (in your browser, after activation)
+
+- Chat-first agent UI: sidebar (New chat, local history, plan badge with
+  Demo time remaining, model + mode selectors), prompt chips, typing-feel
+  replies, attractive premium dark theme (gradient hero/pricing, clear
+  lock/paywall states, responsive, accessible focus, reduced-motion).
 - Modes: General, Developer, Website Builder, Agent Builder, QA Tester,
-  Career/Job, Business (system prompts for BYOK; local demo adapts).
+  Career/Job, Business (system prompts for BYOK; Demo brain adapts).
 - Intent routing to in-chat artifact cards: build website, create n8n agent,
   mobile starter, QA report, task planner — plus advanced form panels.
-- Local tools: file attach (.txt/.md/.json/.csv ≤200 KB, never uploaded),
-  “remember that…” local memory, calculator, date/time, prompt improvement,
-  code snippets (incl. Selenium / Katalon / Xray guidance).
+  Demo tool use counts toward the 50 uses and yields watermarked previews
+  only; downloads/exports are Paid-only.
+- Local tools: file attach (Paid; .txt/.md/.json/.csv ≤200 KB, never
+  uploaded), “remember that…” local memory (Demo 5 notes, Paid unlimited),
+  calculator, date/time, prompt improvement, code snippets (incl. Selenium /
+  Katalon / Xray guidance).
 - Model Router: 47-model catalog; Paid BYOK to any OpenAI-compatible
   endpoint. Keys stay in your browser's local storage.
 - Voice (Paid, browser-dependent): speak replies, dictate input.
-- Access request: prefilled email to gsavla6@gmail.com
-  (subject “DARK AI Access Request”) or copy-to-clipboard. Nothing else is submitted.
+- Access request: prefilled email to gsavla6@gmail.com (subject “DARK AI
+  Access Request”, tier Demo $10 one-time / 1 day / no refund or Paid
+  $100/month) or copy-to-clipboard. Nothing else is submitted.
 
 ## Honest limits
 
@@ -67,8 +131,13 @@ after load except optional BYOK calls you configure.
 ## Making it truly paid (launch checklist)
 
 1. Backend API (FastAPI/Node) + auth (email/OAuth), user accounts.
-2. Payments: Razorpay (India/UPI) and/or Stripe; webhooks → entitlements.
-3. Server-side license/entitlement checks on every paid tool/model call;
+2. Payments: Paddle (global) / Razorpay (India/UPI) automated checkout;
+   webhooks → entitlements. Manual PayPal route retires or becomes a
+   verified fallback. Demo $10 / 1 day / no refund and Paid $100/month
+   (cancel anytime; no refund for the current period unless required by
+   law/payment provider) enforced in checkout terms.
+3. License server `POST /license/validate` returning plan `demo`/`paid` +
+   expiry; server-side entitlement checks on every paid tool/model call;
    never trust front-end plan flags or access codes.
 4. Server-held provider API keys, model router, per-user rate limits/quotas,
    abuse protection, cost caps.

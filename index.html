@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DARK AI — The Omniscient Intelligence Engine</title>
-<meta name="description" content="DARK AI public MVP: offline demo assistant, bring-your-own-key model router, website builder, n8n agent generator, mobile starter generator and QA reports.">
+<meta name="description" content="DARK AI — everything paid. Demo $10 one-time for 1 day only (no refund) or Paid $100/month premium: AI chat, model router, website builder, n8n agents, mobile starters and QA reports.">
 <link rel="stylesheet" href="assets/css/styles.css">
 </head>
 <body>
@@ -21,24 +21,25 @@
 <section class="hero" id="top">
   <p class="eyebrow">One AI. All Models. Infinite Power.</p>
   <h1>DARK AI<br><span>The Omniscient Intelligence Engine</span></h1>
-  <p class="lede">A paid AI agent chat — try the very limited free demo right now in your browser: an offline demo assistant,
-  a bring-your-own-key model router, a website builder, n8n agent generator, mobile-app starter
-  generator, and website QA reports — no account, no server, no secrets sent anywhere by this page.</p>
+  <p class="lede">A premium AI agent chat — <strong>everything is paid</strong>. Start with the
+  <strong>Demo: $10 one-time, 1 day only, no refund</strong> (50 chats/tool uses, watermarked previews),
+  or go full <strong>Paid: $100/month</strong> for live models, all tools, downloads and exports.</p>
   <div class="hero-actions">
-    <a class="btn primary" href="#app">Start chatting</a>
-    <a class="btn" href="#builder">Build a website</a>
+    <a class="btn primary" href="#pricing">🎟️ Pay $10 — Demo (1 day, no refund)</a>
+    <a class="btn" href="#pricing">💎 Paid $100/month</a>
     <a class="btn ghost" href="#access">Request access</a>
   </div>
   <ul class="pillars" aria-label="DARK AI modules">
-    <li><strong>Web Builder</strong><span>Generate a page + download HTML</span></li>
+    <li><strong>Web Builder</strong><span>Watermarked preview in Demo; HTML download Paid only</span></li>
     <li><strong>Code Engine</strong><span>Snippets incl. Selenium / Katalon / Xray</span></li>
-    <li><strong>Agent Hub</strong><span>Downloadable n8n workflow JSON</span></li>
+    <li><strong>Agent Hub</strong><span>Preview in Demo; n8n JSON download Paid only</span></li>
     <li><strong>Model Router</strong><span>47-model catalog, BYOK access</span></li>
-    <li><strong>Offline Brain</strong><span>Rule-based demo, works offline</span></li>
+    <li><strong>Demo Brain</strong><span>Included in Demo ($10 / 1 day)</span></li>
     <li><strong>Voice</strong><span>Speak replies, dictate input*</span></li>
   </ul>
-  <p class="fine">*Voice depends on your browser. This static MVP does not include a proprietary offline
-  engine, hosted paid models, or phone calling — see Pricing for what is live vs. roadmap.</p>
+  <p class="fine">*Voice depends on your browser and is Paid-only. Before activation, only this page,
+  pricing, the model catalog, status and the access request are visible — chat and tools stay locked.
+  This static MVP does not include a proprietary offline engine, hosted models, or phone calling.</p>
 </section>
 
 <p class="plan-banner" id="planBanner" role="status"></p>
@@ -46,7 +47,7 @@
   <div class="chat-layout">
   <aside class="sidebar" aria-label="Chat sidebar">
     <h2 id="chat-h">⬛ DARK AI Chat</h2>
-    <p><span class="badge" id="planBadge">Free demo</span></p>
+    <p><span class="badge locked-badge" id="planBadge">🔒 Locked — pay to use</span></p>
     <button class="btn primary" type="button" id="newChatBtn">＋ New chat</button>
     <h3>History (this browser)</h3>
     <div id="chatHistory" class="history"></div>
@@ -61,9 +62,10 @@
     <button class="btn ghost" type="button" id="clearMemoryBtn">Clear memory notes</button>
   </aside>
   <div class="chat-main">
-  <p class="hint">Proper AI chat, paid-first. Free = <strong>very limited offline demo</strong> (5 messages/day).
-  Paid unlocks live BYOK models, in-chat tools/artifacts, files, memory, voice and exports.
-  Say “build a website for my shop”, “create an n8n agent”, “remember that…”, “plan…”.</p>
+  <p class="hint paywall-note">🔒 <strong>Everything paid.</strong> Demo = <strong>$10 one-time, 1 day only (24 hours),
+  50 total chats/tool uses, no refund</strong> — offline demo brain + watermarked previews, 5 memory notes, 1 template.
+  Paid = <strong>$100/month</strong> — live BYOK models, all tools/artifacts, files, memory, voice and exports.
+  Chat/tools unlock after payment + manual activation. <strong>Downloads only after Paid payment:</strong> Demo is use-in-app only (watermarked preview, no full file downloads); Paid unlocks every download/export.</p>
   <div class="chips" aria-label="Suggested prompts">
     <button type="button" class="chip" data-prompt="Build a website for my shop">Build a website for my shop</button>
     <button type="button" class="chip" data-prompt="Create an n8n agent for lead follow-up">Create an n8n agent</button>
@@ -78,12 +80,12 @@
       <textarea id="chatInput" rows="3" placeholder="Try: plan my launch · Selenium login test · Katalon Xray mapping · build a website · pricing"></textarea>
     </div>
     <div class="row wrap">
-      <button class="btn" type="button" id="attachBtn">📎 Attach</button>
+      <button class="btn" type="button" id="attachBtn" data-paid>📎 Attach (Paid)</button>
       <input id="fileInput" type="file" accept=".txt,.md,.json,.csv" hidden>
       <button class="btn primary" type="submit">Send ➤</button>
-      <button class="btn" type="button" id="micBtn">🎙 Dictate</button>
-      <button class="btn" type="button" id="speakBtn">🔊 Speak last reply</button>
-      <button class="btn" type="button" id="exportBtn">⬇ Export chat (.md)</button>
+      <button class="btn" type="button" id="micBtn" data-paid>🎙 Dictate (Paid)</button>
+      <button class="btn" type="button" id="speakBtn" data-paid>🔊 Speak last reply (Paid)</button>
+      <button class="btn" type="button" id="exportBtn" data-paid>⬇ Export chat (.md) (Paid)</button>
       <button class="btn ghost" type="button" id="clearChatBtn">Clear chat</button>
     </div>
     <p class="status" id="fileChip"></p><p class="status" id="chatStatus" role="status"></p>
@@ -95,7 +97,7 @@
     <label for="templatePicker">Template</label>
     <select id="templatePicker"></select>
     <button class="btn" type="button" id="templateInsertBtn">Insert into chat</button>
-    <button class="btn" type="button" id="templateCopyBtn">Copy template</button>
+    <button class="btn" type="button" id="templateCopyBtn" data-paid>Copy template (Paid)</button>
   </div>
   <pre class="preview" id="templatePreview" aria-label="Template preview"></pre>
 </section>
@@ -103,10 +105,10 @@
 <section class="panel" aria-labelledby="tools-h">
   <h2 id="tools-h">🧰 Tool registry — what DARK AI can do</h2>
   <div class="price-grid">
-    <article class="price"><h3>✅ Available in browser</h3><ul>
-      <li>Offline demo chat, intent routing, artifact cards</li>
-      <li>Website / n8n / mobile / QA generators (Paid exports)</li>
-      <li>Local file reading, memory notes, task planner, calculator</li></ul></article>
+    <article class="price"><h3>🎟️ Demo — $10 / 1 day</h3><ul>
+      <li>Offline demo brain chat (50 total uses, no refund)</li>
+      <li>Watermarked website preview; n8n / mobile / QA previews</li>
+      <li>5 memory notes, 1 template, model catalog</li></ul></article>
     <article class="price"><h3>🔑 Needs your API key (Paid)</h3><ul>
       <li>Live chat with GPT / Claude / Gemini / LLaMA etc. via BYOK</li>
       <li>File-aware answers from your chosen model</li></ul></article>
@@ -121,9 +123,10 @@
 
 <section class="panel" id="models" aria-labelledby="models-h">
   <h2 id="models-h">🧭 Model Router + Bring Your Own Key</h2>
-  <p class="hint">Free-tier highlights in this MVP are the three marked <span class="badge free">Free tier</span>:
-  GPT-4o-mini, Gemini and LLaMA — usable here via <em>your</em> provider key or the offline demo.
-  The other catalog entries need your provider key or approved paid access; this static page does not host them.</p>
+  <p class="hint">Demo models marked <span class="badge demo">Included in Demo</span>:
+  GPT-4o-mini, Gemini and LLaMA — in Demo they run on the offline demo brain / limited local model.
+  Live model chat (BYOK with <em>your</em> provider key) is Paid-only; this static page does not host models.
+  Catalog viewing stays visible before activation.</p>
 
   <form id="settingsForm" class="grid">
     <div>
@@ -181,7 +184,7 @@
     </fieldset>
     <div class="row wrap">
       <button class="btn primary" type="submit">Generate preview</button>
-      <button class="btn" type="button" id="downloadSiteBtn">⬇ Download HTML</button>
+      <button class="btn" type="button" id="downloadSiteBtn" data-paid>⬇ Download HTML (Paid)</button>
     </div>
   </form>
   <iframe id="sitePreview" title="Generated website preview" sandbox="" class="site-frame"></iframe>
@@ -201,7 +204,7 @@
       <input id="agentDest" value="https://example.com/hook"></div>
     <div class="row wrap">
       <button class="btn primary" type="submit">Generate workflow</button>
-      <button class="btn" type="button" id="downloadAgentBtn">⬇ Download n8n JSON</button>
+      <button class="btn" type="button" id="downloadAgentBtn" data-paid>⬇ Download n8n JSON (Paid)</button>
     </div>
   </form>
   <pre class="preview" id="agentPreview" aria-label="n8n workflow preview"></pre>
@@ -217,7 +220,7 @@
     <div><label for="appFeature">Main feature</label><input id="appFeature" value="AI chat with saved history"></div>
     <div class="row wrap">
       <button class="btn primary" type="submit">Generate starter</button>
-      <button class="btn" type="button" id="downloadAppBtn">⬇ Download starter code</button>
+      <button class="btn" type="button" id="downloadAppBtn" data-paid>⬇ Download starter code (Paid)</button>
     </div>
   </form>
   <pre class="preview" id="mobilePreview" aria-label="Mobile starter preview"></pre>
@@ -234,7 +237,7 @@
     <fieldset id="testChecks"><legend>Checks passed</legend></fieldset>
     <div class="row wrap">
       <button class="btn primary" type="submit">Score + generate report</button>
-      <button class="btn" type="button" id="downloadReportBtn">⬇ Download report (.md)</button>
+      <button class="btn" type="button" id="downloadReportBtn" data-paid>⬇ Download report (.md) (Paid)</button>
     </div>
     <p class="status" id="testScore" role="status"></p>
   </form>
@@ -242,54 +245,88 @@
 </section>
 
 <section class="panel" id="pricing" aria-labelledby="pricing-h">
-  <h2 id="pricing-h">💎 Pricing</h2>
+  <h2 id="pricing-h">💎 Pricing — everything paid</h2>
+  <p class="hint">No unpaid tier: chat and tools unlock only after payment + manual activation.
+  Pay via PayPal (below), then email your receipt for activation. Automated Paddle (global) /
+  Razorpay (India) checkout arrives in Phase 2 with the license server.</p>
   <div class="price-grid">
-    <article class="price">
-      <h3>Free</h3><p class="amount">$0</p>
+    <article class="price demo-card">
+      <h3>🎟️ Demo <span class="badge demo">1 DAY ONLY</span> <span class="badge no-refund">NO REFUND</span></h3>
+      <p class="amount">$10<span> one-time</span></p>
       <ul>
-        <li><strong>Try the demo only</strong></li>
-        <li>5 offline demo chats/day, short answers</li>
-        <li>Website preview with “Made with DARK AI Free” watermark — no download</li>
-        <li>Model catalog viewing, 1 template, 1 memory note</li>
-        <li>No live models, exports, voice, files or agent/app/QA downloads</li>
+        <li><strong>Valid 1 day only</strong> (24 hours from activation)</li>
+        <li><strong>50 total</strong> chats/tool uses within that day</li>
+        <li>Offline demo brain / limited local model</li>
+        <li><strong>Use in app only</strong> — watermarked preview, <strong>no full file downloads</strong> (website, n8n, mobile, QA, plan, chat export, template copy)</li>
+        <li>5 memory notes, 1 template, Demo models in catalog</li>
+        <li>No live models, voice, file attach or full exports</li>
+        <li><strong>No refund</strong> — please be sure before paying</li>
       </ul>
+      <p class="fine">Must pay before using the Demo. Activation is manual after payment verification (not instant). No download links before payment.</p>
     </article>
     <article class="price featured">
-      <h3>Paid <span class="badge">Premium</span></h3><p class="amount">$100<span>/month</span></p>
+      <h3>💎 Paid <span class="badge paid-badge">Premium</span></h3>
+      <p class="amount">$100<span>/month</span></p>
       <ul>
         <li><strong>The full engine/tools</strong></li>
         <li>Unlimited chat UI + live models via your key (47-model catalog)</li>
-        <li>In-chat artifacts + all downloads/exports, no watermark</li>
-        <li>Files, memory, planner, voice, all Developer Mind templates</li>
+        <li>In-chat artifacts + <strong>all downloads/exports</strong> (website, n8n, mobile, QA, plan, chat, templates), no watermark</li>
+        <li>Download links are sent after payment verification</li>
+        <li>Files, unlimited memory, planner, voice, all templates</li>
         <li>Hosted models / calling / fine-tuning: roadmap, approval-only</li>
         <li>Priority support</li>
       </ul>
-      <p class="fine">Paid is not sold by this static page. Request access below and we reply by email.</p>
+      <p class="fine">Cancel anytime. No refund for the current period unless required by law/payment provider.
+      Activation is manual after payment verification (not instant) until Phase 2 checkout.</p>
     </article>
+  </div>
+  <div class="paypal-box">
+    <h3>💳 Pay via PayPal</h3>
+    <p>Pay via PayPal to: <code id="paypalEmail">gsavla1234@gmail.com</code>
+      <button class="btn" type="button" id="copyPaypalBtn">Copy PayPal email</button></p>
+    <p class="status" id="paypalStatus" role="status"></p>
+    <ol>
+      <li>Send <strong>$10</strong> (Demo, 1 day only, <strong>no refund</strong>) or <strong>$100</strong> (Paid, 1 month).</li>
+      <li>In the PayPal note include: <strong>your email</strong>, <strong>plan</strong> (Demo $10 or Paid $100/month),
+        and your <strong>DARK AI username/email for activation</strong>.</li>
+      <li>Email receipt/screenshot + <strong>transaction ID</strong> to <strong>gsavla6@gmail.com</strong>.</li>
+      <li>Activation is <strong>manual after payment verification</strong> — not instant automatic activation.</li>
+    </ol>
   </div>
 </section>
 
 <section class="panel" aria-labelledby="activate-h">
-  <h2 id="activate-h">💎 Activate paid access</h2>
-  <p class="hint">Approved paid users: enter your access code. Honest note: on this static site the code is
-  only a front-end demo gate, <strong>not secure payment enforcement</strong>. Real launch needs backend auth,
-  Razorpay/Stripe payments and server-side entitlements (see docs).</p>
+  <h2 id="activate-h">🔑 Activate Demo / Paid access</h2>
+  <p class="hint">Paid already? Activation is <strong>manual after payment verification</strong> (not instant):
+  pay via PayPal to <code>gsavla1234@gmail.com</code> with your email, plan (Demo $10 / 1 day / no refund,
+  or Paid $100/month) and DARK AI username/email in the PayPal note, then email receipt/screenshot +
+  transaction ID to <strong>gsavla6@gmail.com</strong>. You then receive activation instructions by email.</p>
+  <p class="hint">Access-code field: in Phase 2 your customer code is validated by the license server
+  (<code>POST /license/validate</code> returns plan demo/paid + expiry) and enforced server-side.
+  On this static page the gate is <strong>front-end only, not secure payment enforcement</strong>, and no
+  universal customer code exists. The owner-preview code (hash-checked, not published) only opens the
+  Paid UI for the owner and is labelled as such.</p>
   <form id="activateForm" class="grid">
-    <div><label for="accessCode">Access code</label><input id="accessCode" type="text" autocomplete="off" placeholder="Enter code from approval email"></div>
+    <div><label for="accessCode">Access code (from activation email)</label><input id="accessCode" type="text" autocomplete="off" placeholder="Enter code from activation email"></div>
     <div class="row wrap">
-      <button class="btn primary" type="submit">Activate Paid</button>
-      <button class="btn ghost" type="button" id="deactivateBtn">Deactivate / back to Free</button>
+      <button class="btn primary" type="submit">Activate</button>
+      <button class="btn ghost" type="button" id="deactivateBtn">Deactivate / lock</button>
     </div>
     <p class="status" id="activateStatus" role="status"></p>
   </form>
 </section>
 
 <section class="panel" id="access" aria-labelledby="access-h">
-  <h2 id="access-h">✉️ Request access</h2>
+  <h2 id="access-h">✉️ Request access / checkout by email</h2>
+  <p class="hint">Choose a paid tier, then pay via PayPal to <code>gsavla1234@gmail.com</code>:
+  Demo $10 one-time / 1 day only / <strong>no refund</strong>, or Paid $100/month (cancel anytime;
+  no refund for the current period unless required by law/payment provider).
+  Put your email, plan and DARK AI username/email in the PayPal note, then email receipt/screenshot +
+  transaction ID to <strong>gsavla6@gmail.com</strong> for manual activation after payment verification.</p>
   <form id="accessForm" class="grid">
     <div><label for="accessName">Your name</label><input id="accessName" required autocomplete="name"></div>
     <div><label for="accessTier">Tier</label>
-      <select id="accessTier"><option>Free</option><option>Paid $100/month</option><option>Core engine (approval only)</option></select></div>
+      <select id="accessTier"><option>Demo $10 one-time (1 day only, no refund)</option><option>Paid $100/month</option></select></div>
     <div><label for="accessUse">Use case</label><textarea id="accessUse" rows="3" placeholder="What will you build with DARK AI?"></textarea></div>
     <div class="row wrap">
       <button class="btn primary" type="submit">Open prefilled email</button>
@@ -302,7 +339,7 @@
 
 <footer>
   <p>⬛ DARK AI public MVP — static, private by design. Keys never leave your browser except to the
-  endpoint <em>you</em> configure. Core engine access by approval only.</p>
+  endpoint <em>you</em> configure. Demo $10 / 1 day / no refund · Paid $100/month · PayPal: gsavla1234@gmail.com · activation manual after payment verification.</p>
 </footer>
 <script src="assets/js/app.js" defer></script>
 </body>

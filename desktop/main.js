@@ -8,23 +8,36 @@ const path = require("path");
 const fs = require("fs");
 const { execFile } = require("child_process");
 
-const DEMO_DAILY_LIMIT = 5;
-const PRICE_LABEL = "$100/month";
+/* Pricing — everything is paid; there is no unpaid usage tier.
+   Demo: $10 one-time, 1 day (24 hours from activation), 50 total
+   chats/tool uses, preview only, no refund.
+   Premium: $100/month, cancel anytime, no refund for the current period
+   unless required by law or the payment provider.
+   This desktop gate is front-end/local enforcement until the Phase 2
+   backend license server enforces entitlements server-side. */
+const DEMO_PRICE_LABEL = "$10 one-time";
+const PAID_PRICE_LABEL = "$100/month";
+const DEMO_USE_LIMIT = 50;
+const DEMO_DURATION_MS = 24 * 60 * 60 * 1000; // 1 day only
+const DEMO_MEMORY_LIMIT = 5;
+const PAYPAL_EMAIL = "gsavla1234@gmail.com";
+const SUPPORT_EMAIL = "gsavla6@gmail.com";
 let win = null;
-let previewPaid = false; // session-only UI preview, never persisted
 
 /* ---------------- persistent store (userData) ---------------- */
 function storePath() { return path.join(app.getPath("userData"), "darkai-store.json"); }
 let store = null;
 function defaultStore() {
   return {
-    plan: "free", licenseExpiresAt: null, workspacePath: null,
-    demo: { date: "", count: 0 }, memory: [],
+    plan: "none", licenseExpiresAt: null, licenseActivatedAt: null,
+    workspacePath: null,
+    demo: { activatedAt: null, expiresAt: null, used: 0, templateKind: null },
+    memory: [],
     settings: {
       backendUrl: "", byokBaseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini",
       ollamaUrl: "http://127.0.0.1:11434", ollamaModel: "llama3.1",
       localLlmUrl: "http://127.0.0.1:1234/v1", localLlmModel: "local-model",
-      routing: "offline-first" // offline-first | cloud-first | demo-only
+      routing: "offline-first" // offline-first | cloud-first (Premium only; Demo is limited local)
     },
     secrets: {} // name -> base64(safeStorage-encrypted) or plain with warning flag
   };
@@ -33,6 +46,20 @@ function loadStore() {
   try { store = Object.assign(defaultStore(), JSON.parse(fs.readFileSync(storePath(), "utf8"))); }
   catch { store = defaultStore(); }
   store.settings = Object.assign(defaultStore().settings, store.settings || {});
+  if (store.settings.routing === "demo-only") store.settings.routing = "offline-first";
+  /* Migration: any legacy unpaid plan (including the old unpaid demo)
+     becomes "none" — chat/tools stay locked until a paid Demo or
+     Premium entitlement is activated. */
+  if (!["none", "demo", "paid"].includes(store.plan)) store.plan = "none";
+  const d = (store.demo && typeof store.demo === "object") ? store.demo : {};
+  store.demo = {
+    activatedAt: typeof d.activatedAt === "string" ? d.activatedAt : null,
+    expiresAt: typeof d.expiresAt === "string" ? d.expiresAt : null,
+    used: Number.isFinite(d.used) ? Math.max(0, Math.floor(d.used)) : 0,
+    templateKind: typeof d.templateKind === "string" ? d.templateKind : null
+  };
+  if (!Array.isArray(store.memory)) store.memory = [];
+  if (!store.secrets || typeof store.secrets !== "object") store.secrets = {};
   return store;
 }
 function saveStore() {
@@ -51,34 +78,113 @@ function getSecret(name) {
   const s = store.secrets[name]; if (!s) return "";
   try { return s.enc ? safeStorage.decryptString(Buffer.from(s.v, "base64")) : s.v; } catch { return ""; }
 }
-function isPaid() {
-  if (previewPaid) return true;
-  if (store.plan !== "paid") return false;
-  if (store.licenseExpiresAt && Date.now() > Date.parse(store.licenseExpiresAt)) return false;
-  return true;
+function expiryMs(iso) {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) ? t : null;
 }
-function demoLeft() {
-  const today = new Date().toISOString().slice(0, 10);
-  if (store.demo.date !== today) { store.demo = { date: today, count: 0 }; saveStore(); }
-  return Math.max(0, DEMO_DAILY_LIMIT - store.demo.count);
+function demoExpiresMs() {
+  return expiryMs(store.demo.expiresAt) ?? expiryMs(store.licenseExpiresAt);
+}
+function demoExpired() {
+  if (store.plan !== "demo") return false;
+  const exp = demoExpiresMs();
+  return exp === null || Date.now() >= exp;
+}
+function demoExhausted() {
+  return store.plan === "demo" && store.demo.used >= DEMO_USE_LIMIT;
+}
+function paidExpired() {
+  if (store.plan !== "paid") return false;
+  const exp = expiryMs(store.licenseExpiresAt);
+  return exp !== null && Date.now() >= exp;
+}
+/* Effective plan: "none" | "demo" | "paid". An expired/exhausted Demo
+   and an expired Premium both lock back to "none". */
+function effectivePlan() {
+  if (store.plan === "paid") return paidExpired() ? "none" : "paid";
+  if (store.plan === "demo") return (demoExpired() || demoExhausted()) ? "none" : "demo";
+  return "none";
+}
+function isPaid() { return effectivePlan() === "paid"; }
+function isDemo() { return effectivePlan() === "demo"; }
+function demoRemaining() {
+  return store.plan === "demo" ? Math.max(0, DEMO_USE_LIMIT - store.demo.used) : 0;
+}
+function demoMsRemaining() {
+  const exp = demoExpiresMs();
+  return (store.plan === "demo" && exp !== null) ? Math.max(0, exp - Date.now()) : 0;
 }
 function publicState() {
+  const plan = effectivePlan();
   return {
-    plan: isPaid() ? "paid" : "free", previewPaid, price: PRICE_LABEL,
-    demoLeft: demoLeft(), demoLimit: DEMO_DAILY_LIMIT,
+    plan, storedPlan: store.plan,
+    demoPrice: DEMO_PRICE_LABEL, paidPrice: PAID_PRICE_LABEL,
+    price: PAID_PRICE_LABEL,
+    demoUsed: store.plan === "demo" ? store.demo.used : 0,
+    demoRemaining: demoRemaining(), demoLimit: DEMO_USE_LIMIT,
+    demoActivatedAt: store.demo.activatedAt,
+    demoExpiresAt: store.plan === "demo" ? (store.demo.expiresAt || store.licenseExpiresAt) : null,
+    demoMsRemaining: demoMsRemaining(),
+    demoExpired: demoExpired(), demoExhausted: demoExhausted(),
+    demoTemplateKind: store.demo.templateKind,
+    demoMemoryLimit: DEMO_MEMORY_LIMIT,
+    paidExpired: paidExpired(),
     workspacePath: store.workspacePath, memory: store.memory,
-    settings: store.settings, licenseExpiresAt: store.licenseExpiresAt,
+    settings: store.settings,
+    licenseExpiresAt: store.licenseExpiresAt,
+    licenseActivatedAt: store.licenseActivatedAt,
     hasByokKey: !!getSecret("byokKey"), hasBackendToken: !!getSecret("backendToken"),
     hasLicenseKey: !!getSecret("licenseKey"),
     secretsEncrypted: safeStorage.isEncryptionAvailable(),
     platform: process.platform, version: app.getVersion()
   };
 }
+function payPrompt() {
+  return "Downloads are allowed only after payment. Download links are sent after payment verification. " +
+    "Pay $10 for Demo access (1 day, 50 chats/tool uses, no refund) or " +
+    PAID_PRICE_LABEL + " for Premium. Pay via PayPal to " + PAYPAL_EMAIL +
+    ", then email the receipt/screenshot + transaction ID to " + SUPPORT_EMAIL +
+    " for manual activation.";
+}
+function lockedError(feature) {
+  let why = "";
+  if (demoExpired()) why = "Your $10 Demo has expired (valid 1 day only, no refund). ";
+  else if (demoExhausted()) why = "Your $10 Demo uses are finished (" + DEMO_USE_LIMIT + " total, no refund). ";
+  else if (paidExpired()) why = "Your Premium period has ended. ";
+  return { ok: false, locked: true, plan: effectivePlan(), state: publicState(),
+    error: "🔒 " + why + feature + " is locked. " + payPrompt() };
+}
 function requirePaid(feature) {
   if (isPaid()) return null;
-  return { ok: false, error: feature + " is a Paid feature (" + PRICE_LABEL + "). Free is a very limited demo. Activate Paid or request access: gsavla6@gmail.com" };
+  if (isDemo()) return { ok: false, locked: true, plan: "demo", state: publicState(),
+    error: "🔒 " + feature + " is Premium only (" + PAID_PRICE_LABEL +
+      "; cancel anytime, no refund for the current period unless required by law/payment provider). " +
+      "Your $10 Demo is preview-only (1 day, no refund) and does not include full exports/downloads, workspace writes, or the command runner." };
+  return lockedError(feature);
 }
-
+function requireActive(feature) { // Demo or Premium
+  return effectivePlan() === "none" ? lockedError(feature) : null;
+}
+/* Count one Demo chat/tool use. Enforces the 1-day expiry, the 50-use
+   total, and the single included template (kind "tool:<template>"). */
+function consumeDemoUse(kind) {
+  if (isPaid()) return { ok: true, plan: "paid", state: publicState() };
+  if (!isDemo()) return lockedError("Dark AI chat/tools");
+  const k = String(kind || "chat");
+  if (k.startsWith("tool:")) {
+    const template = k.slice(5);
+    if (store.demo.templateKind && store.demo.templateKind !== template) {
+      return { ok: false, locked: true, plan: "demo", state: publicState(),
+        error: "🔒 Your $10 Demo includes 1 template (" + store.demo.templateKind +
+          ") preview only. Premium (" + PAID_PRICE_LABEL + ") unlocks every template with full save/export." };
+    }
+    store.demo.templateKind = template;
+  }
+  store.demo.used += 1;
+  saveStore();
+  return { ok: true, plan: "demo", demoRemaining: demoRemaining(),
+    demoMsRemaining: demoMsRemaining(), state: publicState() };
+}
 /* ---------------- window ---------------- */
 function createWindow() {
   win = new BrowserWindow({
@@ -245,17 +351,19 @@ ipcMain.handle("local:test", async (_e, kind) => {
   } catch { return { ok: false, error: "No local LLM server at " + s.localLlmUrl + ". Start LM Studio / llama.cpp server first." }; }
 });
 
-ipcMain.handle("demo:use", () => {
-  if (isPaid()) return { ok: true, demoLeft: demoLeft() };
-  if (demoLeft() <= 0) return { ok: false, error: "Free demo limit reached (" + DEMO_DAILY_LIMIT + "/day). It resets tomorrow — or activate Paid (" + PRICE_LABEL + ") for the full AI.", demoLeft: 0 };
-  store.demo.count += 1; saveStore();
-  return { ok: true, demoLeft: demoLeft() };
-});
+ipcMain.handle("demo:consume", (_e, kind) => consumeDemoUse(kind));
 
-/* Live AI chat. Paid only. Routing: offline local model first (default),
-   then Dark AI backend, then BYOK cloud — or cloud first if user chose it. */
+/* Chat routing by plan:
+   - none: locked (pricing/access/status/settings info only).
+   - demo ($10, 1 day, no refund): counts 1 of 50 uses; limited local
+     model only (localhost Ollama / LM Studio / llama.cpp). No BYOK and
+     no Dark AI backend/cloud. If no local model answers, the renderer
+     falls back to the labelled offline demo brain for that same use.
+   - paid ($100/month): full routing — offline local model first
+     (default), then Dark AI backend, then BYOK cloud, or cloud first. */
 ipcMain.handle("chat:send", async (_e, req) => {
-  const gate = requirePaid("Live AI chat"); if (gate) return gate;
+  const plan = effectivePlan();
+  if (plan === "none") return lockedError("Dark AI chat");
   const messages = Array.isArray(req.messages) ? req.messages.slice(-40) : [];
   if (!messages.length) return { ok: false, error: "No messages." };
   const s = store.settings;
@@ -283,6 +391,33 @@ ipcMain.handle("chat:send", async (_e, req) => {
     }
     return { ok: false, error: attempts.join(" | ") || "No backend URL or BYOK key configured in Settings." };
   };
+  if (plan === "demo") {
+    const used = consumeDemoUse("chat");
+    if (!used.ok) return used;
+    if (!isLocalUrl(s.ollamaUrl) && !isLocalUrl(s.localLlmUrl)) {
+      return { ok: false, demoFallback: true, state: publicState(),
+        error: "Demo uses a limited local model only (localhost). No local model URL is set." };
+    }
+    /* Localhost only: a remote URL in Settings must not turn the Demo
+       into cloud/BYOK/backend access. */
+    const localOnly = async () => {
+      if (isLocalUrl(s.ollamaUrl)) {
+        const r = await ollamaChat({ baseUrl: s.ollamaUrl, model: s.ollamaModel, messages, streamId: req.streamId });
+        if (r.ok) return Object.assign(r, { source: "Demo preview · limited local model (Ollama)" });
+        attempts.push(r.error);
+      }
+      if (isLocalUrl(s.localLlmUrl)) {
+        const r = await chatCompletions({ baseUrl: s.localLlmUrl, apiKey: "", model: s.localLlmModel, messages, streamId: req.streamId });
+        if (r.ok) return Object.assign(r, { source: "Demo preview · limited local model" });
+        attempts.push(r.error);
+      }
+      return { ok: false, error: attempts.join(" | ") };
+    };
+    const r = await localOnly();
+    if (r.ok) return Object.assign(r, { plan: "demo", state: publicState() });
+    return { ok: false, demoFallback: true, plan: "demo", state: publicState(),
+      error: "No limited local model answered for the Demo. " + r.error };
+  }
   const order = s.routing === "cloud-first" ? [cloud, offline] : [offline, cloud];
   let last = null;
   for (const fn of order) { last = await fn(); if (last.ok) return last; attempts.push(last.error); }
@@ -291,43 +426,81 @@ ipcMain.handle("chat:send", async (_e, req) => {
 
 /* License activation against the Phase 2 Dark AI server.
    Expected server contract: POST {backendUrl}/license/validate
-   { licenseKey } -> { valid: true, plan: "paid", expiresAt: "ISO" } */
+   { licenseKey } -> { valid: true, plan: "demo" | "paid", expiresAt: "ISO" }
+   Demo and Premium are separate entitlements. The returned expiry is
+   cached locally; a Demo is additionally capped at 24 hours from first
+   activation here, and an expired Demo locks. Until that backend is
+   live, activation is manual after payment verification (PayPal to
+   gsavla1234@gmail.com, receipt + transaction ID emailed to
+   gsavla6@gmail.com) and this gate is front-end/local enforcement.
+   There is no hardcoded activation code in this app. */
 ipcMain.handle("license:activate", async (_e, key) => {
   key = String(key || "").trim();
-  if (!key) return { ok: false, error: "Enter your license key." };
-  if (key === "PREVIEW") { // session-only UI preview, clearly not a license
-    previewPaid = true;
-    return { ok: true, preview: true, message: "Paid UI preview for this session only (not a license, not saved). Real Paid needs a license key from the Dark AI server.", state: publicState() };
-  }
+  if (!key) return { ok: false, error: "Enter the license key you received after payment verification." };
   const base = store.settings.backendUrl;
-  if (!base) return { ok: false, error: "No Dark AI server URL set. Add it in Settings (Phase 2 backend), or request access: gsavla6@gmail.com — Paid is " + PRICE_LABEL + "." };
+  if (!base) return { ok: false, error: "No Dark AI server URL set yet (Phase 2 backend; add it in Settings when live). " +
+    "Until then activation is manual: " + payPrompt() };
   try {
     const r = await fetchJson(base.replace(/\/$/, "") + "/license/validate", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ licenseKey: key })
     }, 30000);
-    if (r.ok && r.json && r.json.valid) {
-      store.plan = "paid"; store.licenseExpiresAt = r.json.expiresAt || null;
+    if (r.ok && r.json && r.json.valid && ["demo", "paid"].includes(r.json.plan)) {
+      const now = Date.now();
+      const serverExpiry = expiryMs(r.json.expiresAt);
+      if (serverExpiry !== null && serverExpiry <= now) {
+        return { ok: false, error: "That license has already expired. " + payPrompt() };
+      }
+      if (r.json.plan === "demo") {
+        const sameDemo = store.plan === "demo" && store.demo.activatedAt &&
+          expiryMs(store.demo.expiresAt) === serverExpiry;
+        const activatedAt = sameDemo ? Date.parse(store.demo.activatedAt) : now;
+        const cap = activatedAt + DEMO_DURATION_MS;
+        const expires = Math.min(serverExpiry === null ? cap : serverExpiry, cap);
+        store.plan = "demo";
+        store.licenseActivatedAt = new Date(activatedAt).toISOString();
+        store.licenseExpiresAt = new Date(expires).toISOString();
+        store.demo = {
+          activatedAt: new Date(activatedAt).toISOString(),
+          expiresAt: new Date(expires).toISOString(),
+          used: sameDemo ? store.demo.used : 0,
+          templateKind: sameDemo ? store.demo.templateKind : null
+        };
+        setSecret("licenseKey", key); saveStore();
+        return { ok: true, plan: "demo", state: publicState(),
+          message: "Demo activated: $10 one-time, valid 1 day only (until " +
+            new Date(expires).toLocaleString() + "), " + DEMO_USE_LIMIT +
+            " total chats/tool uses, preview only, no refund." };
+      }
+      store.plan = "paid";
+      store.licenseActivatedAt = new Date(now).toISOString();
+      store.licenseExpiresAt = serverExpiry === null ? null : new Date(serverExpiry).toISOString();
       setSecret("licenseKey", key); saveStore();
-      return { ok: true, message: "Paid activated (" + PRICE_LABEL + "). Thank you!", state: publicState() };
+      return { ok: true, plan: "paid", state: publicState(),
+        message: "Premium activated (" + PAID_PRICE_LABEL + "). Cancel anytime; no refund for the current period unless required by law/payment provider. Thank you!" };
     }
-    return { ok: false, error: "License not accepted by server (" + r.status + "). Check the key or contact gsavla6@gmail.com." };
+    if (r.ok && r.json && r.json.valid) {
+      return { ok: false, error: "License server did not return a Demo/Premium plan. Contact " + SUPPORT_EMAIL + "." };
+    }
+    return { ok: false, error: "License not accepted by server (" + r.status + "). Check the key or contact " + SUPPORT_EMAIL + "." };
   } catch (e) { return { ok: false, error: "Could not reach license server: " + (e && e.message ? e.message : e) }; }
 });
 ipcMain.handle("license:deactivate", () => {
-  previewPaid = false; store.plan = "free"; store.licenseExpiresAt = null;
+  store.plan = "none"; store.licenseExpiresAt = null; store.licenseActivatedAt = null;
+  store.demo = { activatedAt: null, expiresAt: null, used: 0, templateKind: null };
   setSecret("licenseKey", ""); saveStore();
   return { ok: true, state: publicState() };
 });
-
 /* Workspace files — chosen folder only, traversal-protected, writes approved. */
 ipcMain.handle("workspace:choose", async () => {
+  const gate = requirePaid("Workspace folder access"); if (gate) return gate;
   const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"], title: "Choose Dark AI workspace folder" });
   if (r.canceled || !r.filePaths[0]) return { ok: false, error: "No folder chosen." };
   store.workspacePath = r.filePaths[0]; saveStore();
   return { ok: true, state: publicState() };
 });
 ipcMain.handle("workspace:list", () => {
+  const gate = requirePaid("Workspace file listing"); if (gate) return gate;
   if (!store.workspacePath) return { ok: false, error: "Choose a workspace folder first." };
   try {
     const entries = fs.readdirSync(store.workspacePath, { withFileTypes: true })
@@ -360,7 +533,7 @@ ipcMain.handle("workspace:write", async (_e, rel, content) => {
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 });
 
-/* Allowlisted commands only — no arbitrary shell. Paid, approved each time,
+/* Allowlisted commands only — no arbitrary shell. Premium, approved each time,
    runs in workspace, timeout + output cap. */
 const COMMANDS = {
   "git-status": { label: "git status", file: "git", args: ["status", "--short", "--branch"] },
@@ -388,9 +561,14 @@ ipcMain.handle("command:run", async (_e, id) => {
 });
 
 ipcMain.handle("memory:add", (_e, note) => {
+  const gate = requireActive("Memory"); if (gate) return gate;
   note = String(note || "").trim().slice(0, 500);
   if (!note) return { ok: false, error: "Empty note." };
-  if (!isPaid() && store.memory.length >= 1) return requirePaid("More memory notes");
+  if (isDemo() && store.memory.length >= DEMO_MEMORY_LIMIT) {
+    return { ok: false, locked: true, plan: "demo", state: publicState(),
+      error: "🔒 Your $10 Demo includes " + DEMO_MEMORY_LIMIT +
+        " memory notes. Premium (" + PAID_PRICE_LABEL + ") has unlimited memory." };
+  }
   store.memory.push(note); saveStore();
   return { ok: true, state: publicState() };
 });

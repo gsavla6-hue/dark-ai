@@ -5,10 +5,43 @@ DARK AI desktop app) a set of **offline AI tools**: chat with a local model,
 website builder, n8n agent generator, mobile starter, QA report, code
 snippets, local memory, calculator and workspace file tools.
 
-**Pricing: Free = very limited demo (10 MCP tool calls/day). Paid =
-$100/month, premium, approval-based** — unlimited tool calls, full memory,
-license-validated. Request access: **gsavla6@gmail.com**
-(subject: `DARK AI Access Request`).
+## ⬛ Pricing — everything is paid
+
+> **Without a valid Demo or Paid entitlement, all tools are locked** except
+> `darkai_status` diagnostics. There is no unpaid usage.
+
+### [ DEMO — $10 one-time ]
+- **Valid 1 day only** (24 hours from activation), **50 total** tool/chat calls.
+- Use only, watermarked previews — **NO full downloads, no full
+  exports, no file writes**.
+- Offline demo brain / limited local model, max 5 memory notes.
+- **NO REFUND** on the Demo.
+
+### [ FULL PAID — $100/month ] ★ Premium
+- All tools, **all downloads and full exports**, local + configured cloud
+  models, unlimited calls and memory.
+- File writes when `DARKAI_WORKSPACE` is set and `DARKAI_ALLOW_WRITE=1`.
+- Cancel anytime; **no refund for the current period** unless required by
+  law or the payment provider.
+
+### 💳 How to pay (manual activation)
+1. Pay via **PayPal to gsavla1234@gmail.com** — Demo **$10 one-time** or
+   Full Paid **$100/month**.
+2. In the PayPal note include: **your buyer email, the plan (Demo $10 or
+   Paid $100/month), and your Dark AI username/email**.
+3. Email the **receipt/screenshot + PayPal transaction ID** to
+   **gsavla6@gmail.com** for manual activation / license key issue.
+4. Activation is **manual, after payment verification — not instant**.
+   **Download links are sent after payment verification** — there are no
+   public direct download links. Automated checkout (Paddle/Razorpay),
+   signed/private download URLs and the Phase 2 license server come later.
+
+> ⚠️ **Seller note (PayPal / India):** before taking payments at scale,
+> confirm the seller PayPal account is eligible for India/international
+> commercial receipts (business account, KYC, purpose codes), and take
+> advice on PayPal rules, FEMA and tax/GST treatment. For a commercial
+> purchase, buyers should use PayPal goods/services where required — not
+> friends/family — so both sides keep payment protection and records.
 
 > Honest architecture note: an MCP server is **not itself an AI model**. It
 > exposes tools/context to an MCP client. Offline intelligence comes from a
@@ -19,7 +52,7 @@ license-validated. Request access: **gsavla6@gmail.com**
 > running, a clearly labelled rule-based **offline demo brain** answers
 > instead. It is not a frontier model.
 
-## Quick start (Node, no install needed)
+## Quick start from source (owner/dev; customers get download links after payment verification)
 
 Requires Node.js 18+. Zero runtime dependencies — nothing to `npm install`
 to run the server.
@@ -65,14 +98,17 @@ Edit `claude_desktop_config.json` (Settings → Developer → Edit Config):
       "args": ["C:\\path\\to\\dark-ai\\mcp-server\\src\\index.js"],
       "env": {
         "DARKAI_MODEL": "llama3.2",
-        "DARKAI_WORKSPACE": "C:\\Users\\you\\darkai-workspace"
+        "DARKAI_WORKSPACE": "C:\\Users\\you\\darkai-workspace",
+        "DARKAI_LICENSE_SERVER_URL": "https://<dark-ai-license-server>",
+        "DARKAI_LICENSE_KEY": "<key issued after manual activation>"
       }
     }
   }
 }
 ```
 
-Using the standalone exe instead (no Node needed):
+Using the standalone exe instead (no Node needed) — the exe is obtained
+via the download link sent after payment verification:
 
 ```json
 {
@@ -81,7 +117,9 @@ Using the standalone exe instead (no Node needed):
       "command": "C:\\path\\to\\darkai-mcp.exe",
       "env": {
         "DARKAI_MODEL": "llama3.2",
-        "DARKAI_WORKSPACE": "C:\\Users\\you\\darkai-workspace"
+        "DARKAI_WORKSPACE": "C:\\Users\\you\\darkai-workspace",
+        "DARKAI_LICENSE_SERVER_URL": "https://<dark-ai-license-server>",
+        "DARKAI_LICENSE_KEY": "<key issued after manual activation>"
       }
     }
   }
@@ -98,7 +136,11 @@ Using the standalone exe instead (no Node needed):
     "darkai": {
       "command": "node",
       "args": ["/path/to/dark-ai/mcp-server/src/index.js"],
-      "env": { "DARKAI_WORKSPACE": "/path/to/workspace" }
+      "env": {
+        "DARKAI_WORKSPACE": "/path/to/workspace",
+        "DARKAI_LICENSE_SERVER_URL": "https://<dark-ai-license-server>",
+        "DARKAI_LICENSE_KEY": "<key issued after manual activation>"
+      }
     }
   }
 }
@@ -115,14 +157,22 @@ Using the standalone exe instead (no Node needed):
       "type": "stdio",
       "command": "node",
       "args": ["/path/to/dark-ai/mcp-server/src/index.js"],
-      "env": { "DARKAI_WORKSPACE": "/path/to/workspace" }
+      "env": {
+        "DARKAI_WORKSPACE": "/path/to/workspace",
+        "DARKAI_LICENSE_SERVER_URL": "https://<dark-ai-license-server>",
+        "DARKAI_LICENSE_KEY": "<key issued after manual activation>"
+      }
     }
   }
 }
 ```
 
 Restart the client after editing config, then ask it to call
-`darkai_status`.
+`darkai_status`. Until a valid Demo/Paid license key is configured and
+validated, the server stays in **locked demo-mode**: `darkai_status`
+reports plan `none`, pricing and the PayPal/manual-activation steps, and
+every other tool returns a locked message. Never share your license key
+in chat or commit it to a repo — it lives only in your client config.
 
 ## Environment variables
 
@@ -134,10 +184,10 @@ Restart the client after editing config, then ask it to call
 | `DARKAI_LOCAL_LLM_MODEL` | `local-model` | Model id for the local LLM server |
 | `DARKAI_LOCAL_LLM_KEY` | *(unset)* | Key if your local server requires one (user-entered in client config only) |
 | `DARKAI_WORKSPACE` | *(unset)* | Only directory file tools may touch |
-| `DARKAI_ALLOW_WRITE` | `0` | Set `1` to enable file writing inside the workspace |
+| `DARKAI_ALLOW_WRITE` | `0` | Paid only: set `1` (with `DARKAI_WORKSPACE`) to enable file writing inside the workspace. Demo cannot write files |
 | `DARKAI_STATE_DIR` | `~/.darkai-mcp` | Usage counters, memory notes, license cache |
-| `DARKAI_LICENSE_SERVER_URL` | *(unset)* | DARK AI backend base URL for Paid license validation |
-| `DARKAI_LICENSE_KEY` | *(unset)* | User's Paid license key (entered in client config, never hardcoded) |
+| `DARKAI_LICENSE_SERVER_URL` | *(unset)* | DARK AI license server base URL. Required for any entitlement; unset = locked demo-mode |
+| `DARKAI_LICENSE_KEY` | *(unset)* | Demo/Paid license key issued after manual activation (entered in client config only, never hardcoded) |
 | `DARKAI_TIMEOUT_MS` | `60000` | Local model chat timeout |
 | `DARKAI_PROBE_TIMEOUT_MS` | `1500` | Model detection timeout |
 
@@ -145,59 +195,102 @@ Restart the client after editing config, then ask it to call
 
 | Tool | What it does |
 |---|---|
-| `darkai_chat` | Offline chat: local model if running, else labelled demo brain. Modes: general/developer/qa/business/career |
-| `darkai_status` | Version, plan, limits remaining, model runtime detected (does not count against free limit) |
-| `darkai_plan` | Checklist plan (Markdown) for a goal |
-| `darkai_build_website` | Complete single-file HTML website; optional `outputPath` inside workspace |
-| `darkai_create_n8n_agent` | Valid importable n8n workflow JSON |
-| `darkai_mobile_starter` | React Native / Flutter starter code + checklist |
-| `darkai_qa_report` | Markdown QA/stability report from check results |
-| `darkai_code_snippet` | Selenium / Katalon+Xray / API-test snippets |
-| `darkai_remember` / `darkai_recall` | Local memory notes (this machine only; free max 5) |
+| `darkai_chat` | Chat: Paid = local + configured cloud models; Demo = limited local model / labelled offline demo brain. Modes: general/developer/qa/business/career |
+| `darkai_status` | Diagnostics (runs without entitlement): version, plan `none`/`demo`/`paid`, expiry, remaining Demo calls, pricing + PayPal/manual-activation steps, model runtime |
+| `darkai_plan` | Checklist plan (Markdown) for a goal — Demo: watermarked preview, no download; Paid: full download/export |
+| `darkai_build_website` | Complete single-file HTML website — Demo: watermarked preview, no download/file write; Paid: full download/export, optional `outputPath` inside workspace |
+| `darkai_create_n8n_agent` | Valid importable n8n workflow JSON — Demo: watermarked preview, no download; Paid: full download/export |
+| `darkai_mobile_starter` | React Native / Flutter starter code + checklist — Demo: watermarked preview, no download; Paid: full download/export |
+| `darkai_qa_report` | Markdown QA/stability report from check results — Demo: watermarked preview, no download; Paid: full download/export |
+| `darkai_code_snippet` | Selenium / Katalon+Xray / API-test snippets — Demo: watermarked preview, no download; Paid: full download/export |
+| `darkai_remember` / `darkai_recall` | Local memory notes (this machine only; Demo max 5, Paid unlimited) |
 | `darkai_calculate` | Safe arithmetic evaluator (no `eval`) |
 | `darkai_read_file` | Read text file inside `DARKAI_WORKSPACE` only (max 512 KB) |
-| `darkai_write_file` | Write text file inside workspace; requires `DARKAI_ALLOW_WRITE=1` |
+| `darkai_write_file` | **Paid only.** Write text file inside workspace; requires `DARKAI_WORKSPACE` + `DARKAI_ALLOW_WRITE=1` |
 
 Prompts: `darkai_developer`, `darkai_qa_tester`, `darkai_business`.
 Resources: `darkai://pricing`, `darkai://status`, `darkai://tools-guide`.
 
-## Free vs Paid ($100/month)
+## Demo ($10 / 1 day / no refund) vs Full Paid ($100/month)
 
-- **Free demo:** 10 MCP tool calls/day (status exempt), 5 memory notes,
-  offline demo brain / your own local model. Resets daily (UTC), counted in
-  the local state file.
-- **Paid $100/month:** unlimited tool calls and memory, license validated
-  against the DARK AI backend (`POST {DARKAI_LICENSE_SERVER_URL}/license/validate`
-  with `{licenseKey, product, version}`, expecting `{valid:true, expiresAt}`),
-  cached locally for 24h so it keeps working offline between checks.
-- Without a license server configured the server runs in **demo mode** and
-  says so in `darkai_status`. There is no hardcoded unlock code — real
-  enforcement is the backend entitlement check (Phase 2), plus signed
-  license validation later.
+- **Locked (plan `none`):** no valid entitlement — every tool except
+  `darkai_status` diagnostics returns a locked message with pricing and
+  the PayPal/manual-activation steps. This includes running with no
+  license server/key configured (**locked demo-mode**).
+- **Demo $10 one-time:** valid **1 day only** (24 hours from activation),
+  **50 total** tool/chat calls in that day (status diagnostics do not
+  count), use only with watermarked previews (**no full downloads**, no
+  full exports, no file writes),
+  offline demo brain / limited local model, max 5 memory notes.
+  **NO REFUND.** After expiry or 50 calls, tools lock with an upgrade prompt.
+- **Full Paid $100/month:** unlimited tool calls and memory, all tools,
+  **all downloads and full exports**, local + configured cloud models,
+  file writes with
+  `DARKAI_WORKSPACE` + `DARKAI_ALLOW_WRITE=1`. Cancel anytime; no refund
+  for the current period unless required by law or the payment provider.
+- **License validation:** `POST {DARKAI_LICENSE_SERVER_URL}/license/validate`
+  with `{licenseKey, product, version}`, expecting
+  `{plan: "demo" | "paid", expiresAt}`. Validation is cached locally: a
+  Demo cache never extends past the Demo expiry (Demo expiry is also
+  capped at 24 hours from when the entitlement is first seen), and a Paid
+  cache is trusted offline for at most 24 hours. The cache is bound to the
+  license key by hash. There is **no hardcoded unlock code**.
+- **Activation today is manual:** pay via PayPal to
+  **gsavla1234@gmail.com** (note: buyer email, plan, Dark AI
+  username/email), then email receipt/screenshot + transaction ID to
+  **gsavla6@gmail.com**. After verification a license key is issued for
+  the client config and **download links are sent after payment
+  verification** (no public direct download links). Activation is not
+  instant. Automated checkout (Paddle/Razorpay), signed/private download
+  URLs and the Phase 2 license server come later; until then the license
+  server URL/key are supplied with the issued key.
+- Local state (Demo call count, memory, license cache) lives on the
+  user's machine, so treat client-side limits as product gating, not
+  tamper-proof enforcement — the Phase 2 backend entitlement check is the
+  authoritative gate, with signed license validation planned.
 
-## Windows .exe
+## Windows .exe — OWNER-ONLY build notes (not a customer download route)
 
-CI builds a standalone `darkai-mcp.exe` (Node packaged with
-`@yao-pkg/pkg`, build-time only — the server itself has zero runtime
-dependencies):
+Customers never download from here: **download links are sent after
+payment verification** (manual PayPal today; signed/private URLs in
+Phase 2). Demo is use-only with watermarked previews and no downloads;
+full downloads/exports are Full Paid $100/month only.
 
-- Push to `main` touching `mcp-server/**`, or run the
-  **Build DARK AI MCP Windows EXE** workflow manually
-  (GitHub → Actions), then download the `darkai-mcp-windows-exe` artifact.
-- Tagging `v1.0.0` also attaches the exe to a GitHub Release.
-- Build locally on Windows: `cd mcp-server && npm install && npm run build:win`
-  → `dist/darkai-mcp.exe`.
-
+Owner-only build: CI builds a standalone `darkai-mcp.exe` (Node packaged
+with `@yao-pkg/pkg`, build-time only — the server itself has zero runtime
+dependencies) from pushes to `main` touching `mcp-server/**` or the
+**Build DARK AI MCP Windows EXE** workflow. Build locally on Windows:
+`cd mcp-server && npm install && npm run build:win` → `dist/darkai-mcp.exe`.
 The exe is **unsigned** for now, so Windows SmartScreen will warn on first
 run ("More info → Run anyway"). For selling at scale, buy a code-signing
 certificate (OV/EV) and sign in CI — planned, not yet done. Never commit
-the `.exe` binary to the repo; distribute via Releases/artifacts.
+the `.exe` binary to the repo.
+
+> ⚠️ **Owner honesty note — public artifacts/releases are NOT a paywall.**
+> If the GitHub repo is public, its Actions artifacts and Releases are
+> downloadable by anyone who finds them, paid or not. The in-app/client
+> entitlement gate does **not** protect exe files that are already public.
+> To actually enforce paid-only downloads: keep build artifacts/releases
+> in a **private** repo (or delete public ones), and deliver the exe only
+> via the post-payment download link — Phase 2: backend-issued
+> signed/private URLs tied to the buyer's entitlement. Until then, treat
+> any public artifact/release link as a public download, not a product.
 
 ## Security model
 
-- Localhost-only model endpoints by default; no cloud calls, no telemetry.
+- Localhost-only model endpoints by default; no telemetry. A configured
+  cloud model endpoint is used only on Full Paid (Demo is limited to a
+  local model / offline demo brain).
+- Everything is paid: without a valid Demo/Paid entitlement all tools are
+  locked except `darkai_status` diagnostics. No hardcoded unlock code.
+  Demo ($10/1 day/no refund) is use-only with watermarked previews — no
+  full downloads, exports or file writes. All downloads/exports and
+  file-write tools are Full Paid ($100/month) only. Download links are
+  sent after payment verification (manual PayPal to
+  gsavla1234@gmail.com today; signed/private URLs in Phase 2).
 - File tools are restricted to `DARKAI_WORKSPACE` with path-traversal and
-  symlink-escape protection; writing is off unless `DARKAI_ALLOW_WRITE=1`.
+  symlink-escape protection; writing is Paid-only and off unless
+  `DARKAI_ALLOW_WRITE=1`.
   Only point the workspace at a folder you are happy for the AI client to
   read/write.
 - No shell/command execution tool.
@@ -214,7 +307,13 @@ the `.exe` binary to the repo; distribute via Releases/artifacts.
   model isn't pulled. Run `ollama serve`, `ollama pull llama3.2`, retry.
 - **Chat times out:** first model load is slow; raise `DARKAI_TIMEOUT_MS`
   or use a smaller model (`llama3.2:1b`, `qwen2.5:3b`).
-- **Free limit reached:** resets tomorrow (UTC), or activate Paid $100/month.
+- **Tools locked / plan `none`:** no valid entitlement. Pay via PayPal to
+  gsavla1234@gmail.com (Demo $10 one-time / 1 day / no refund, or Paid
+  $100/month), email receipt/screenshot + transaction ID to
+  gsavla6@gmail.com, then put the issued `DARKAI_LICENSE_SERVER_URL` +
+  `DARKAI_LICENSE_KEY` in the client config and restart the client.
+- **Demo expired / 50 calls used:** the $10 Demo is 1 day only with no
+  refund; upgrade to Full Paid $100/month to continue.
 - **Exe blocked by SmartScreen:** unsigned build — More info → Run anyway,
   or run via Node instead.
 - **Nothing on stdout in a terminal:** correct — stdout is MCP protocol;
@@ -226,7 +325,10 @@ the `.exe` binary to the repo; distribute via Releases/artifacts.
 cd mcp-server && npm test
 ```
 
-Spawns the server over stdio and verifies initialize, tools/list,
-status/chat offline fallback, n8n JSON, calculator safety, website
-generation, workspace file rules, memory, prompts, resources and error
-handling.
+Spawns the server over stdio against a local test-only license-server stub
+(generated test keys, no production unlock) and verifies: locked without
+entitlement, status/pricing/PayPal text, Demo entitlement (watermarked
+previews, no downloads/file writes, 5-note memory cap, 50-call limit, 24-hour expiry
+cap, expired Demo locked), Paid entitlement (full downloads/exports, file writes,
+unlimited calls/memory), calculator safety, workspace traversal rules,
+prompts, resources and error handling.

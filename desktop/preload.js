@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld("darkai", {
   saveSettings: (s) => ipcRenderer.invoke("settings:save", s),
   clearSecrets: () => ipcRenderer.invoke("settings:clearSecrets"),
   testLocal: (kind) => ipcRenderer.invoke("local:test", kind),
-  useDemo: () => ipcRenderer.invoke("demo:use"),
+  consumeDemoUse: (kind) => ipcRenderer.invoke("demo:consume", kind),
   sendChat: (req) => ipcRenderer.invoke("chat:send", req),
   onChatChunk: (cb) => ipcRenderer.on("chat:chunk", (_e, data) => cb(data)),
   activateLicense: (key) => ipcRenderer.invoke("license:activate", key),

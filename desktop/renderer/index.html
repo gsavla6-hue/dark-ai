@@ -10,19 +10,19 @@
 <div id="app">
   <aside id="sidebar">
     <div class="brand">⬛ DARK AI</div>
-    <div class="tag">Premium AI Agent · $100/month</div>
-    <div id="planBadge" class="badge free">Free demo</div>
-    <div id="aiStatus" class="status">Offline demo brain</div>
+    <div class="tag">Premium AI Agent · Demo $10 (1 day) · Premium $100/month</div>
+    <div id="planBadge" class="badge locked">🔒 No access yet</div>
+    <div id="aiStatus" class="status">Locked — pay for Demo or Premium access</div>
     <button id="newChat" class="btn primary">＋ New chat</button>
     <div id="chatList" aria-label="Chat history"></div>
-    <nav>
+    <nav aria-label="Main">
       <button data-panel="chat" class="nav active">💬 Chat</button>
       <button data-panel="tools" class="nav">🧰 Tools</button>
       <button data-panel="mcp" class="nav">🔌 MCP Server</button>
       <button data-panel="settings" class="nav">⚙️ Settings</button>
-      <button data-panel="license" class="nav">💎 Paid $100</button>
+      <button data-panel="license" class="nav">💎 Pricing &amp; Access</button>
     </nav>
-    <div class="fine" id="demoInfo"></div>
+    <div class="fine" id="demoInfo" role="status"></div>
   </aside>
 
   <main>
@@ -33,12 +33,13 @@
           <option>Agent Builder</option><option>QA Tester</option><option>Career / Job</option><option>Business</option>
         </select>
         <select id="brain" aria-label="AI source">
-          <option value="auto">Auto (Paid: offline → cloud)</option>
-          <option value="demo">Offline demo brain (Free)</option>
+          <option value="auto">Auto (Demo: limited local model · Premium: offline → cloud)</option>
+          <option value="demo-brain">Offline demo brain (Demo preview)</option>
         </select>
-        <button id="exportChat" class="btn small">Export chat</button>
-        <button id="speakLast" class="btn small">🔊 Speak</button>
+        <button id="exportChat" class="btn small" title="Premium only">Export chat</button>
+        <button id="speakLast" class="btn small" title="Premium only">🔊 Speak</button>
       </header>
+      <div id="chatLock" class="lock-banner" role="status"></div>
       <div id="chips">
         <button>Build a website for my shop</button>
         <button>Create an n8n agent</button>
@@ -50,26 +51,29 @@
       <div id="messages" aria-live="polite"></div>
       <div id="attachInfo" class="fine"></div>
       <div id="composer">
-        <label class="btn small" for="fileInput">📎 Attach</label>
+        <label class="btn small" for="fileInput" title="Premium only">📎 Attach</label>
         <input id="fileInput" type="file" accept=".txt,.md,.json,.csv" hidden>
-        <button id="voiceBtn" class="btn small">🎙 Voice</button>
-        <textarea id="input" rows="2" placeholder="Ask Dark AI anything… (Paid unlocks offline local model + cloud AI + tools)"></textarea>
+        <button id="voiceBtn" class="btn small" title="Premium only">🎙 Voice</button>
+        <textarea id="input" rows="2" placeholder="Ask Dark AI anything… (Demo $10 for 1 day · Premium $100/month)"></textarea>
         <button id="send" class="btn primary">Send</button>
       </div>
     </section>
 
     <section id="panel-tools" class="panel">
-      <h2>🧰 Desktop Tools <span class="fine">(Paid)</span></h2>
-      <p class="hint">Dark AI works inside a folder you choose. Every file write and command asks your approval first.</p>
+      <h2>🧰 Desktop Tools <span class="fine">(Demo: watermarked preview · Premium: full)</span></h2>
+      <div id="toolsLock" class="lock-banner" role="status"></div>
+      <p class="hint">Premium works inside a folder you choose; every file write and command asks your approval first.
+      The $10 Demo (1 day, no refund) is in-app use only with watermarked previews — no save, export, file downloads, workspace writes, or command runner.
+      Downloads unlock only after payment (Premium).</p>
       <div class="card">
-        <h3>Workspace folder</h3>
+        <h3>Workspace folder <span class="pill">Premium</span></h3>
         <div id="workspacePath" class="mono">No folder chosen</div>
         <button id="chooseWorkspace" class="btn">Choose folder…</button>
         <button id="listWorkspace" class="btn">List files</button>
         <pre id="workspaceList"></pre>
       </div>
       <div class="card">
-        <h3>Generate into workspace</h3>
+        <h3>Generate <span class="pill">Demo: 1 template preview · Premium: save to workspace</span></h3>
         <label>Project / business name <input id="genName" value="My Business"></label>
         <div class="row">
           <button class="btn gen" data-kind="website">🌐 Website HTML</button>
@@ -78,10 +82,11 @@
           <button class="btn gen" data-kind="qa">🧪 QA report</button>
           <button class="btn gen" data-kind="plan">🗂 Task plan</button>
         </div>
-        <div id="toolStatus" class="fine"></div>
+        <div id="toolStatus" class="fine" role="status"></div>
+        <pre id="toolPreview" aria-label="Generator preview"></pre>
       </div>
       <div class="card">
-        <h3>Allowlisted commands</h3>
+        <h3>Allowlisted commands <span class="pill">Premium</span></h3>
         <p class="hint">No arbitrary shell. Each run needs your approval and runs only in the workspace.</p>
         <div class="row">
           <button class="btn cmd" data-cmd="git-status">git status</button>
@@ -93,7 +98,7 @@
         <pre id="cmdOutput"></pre>
       </div>
       <div class="card">
-        <h3>Memory</h3>
+        <h3>Memory <span class="pill">Demo: 5 notes · Premium: unlimited</span></h3>
         <div id="memoryList" class="fine"></div>
         <label>Remember this <input id="memoryInput" placeholder="e.g. My shop name is Smart Ghar Deals"></label>
         <button id="addMemory" class="btn">Save memory</button>
@@ -102,22 +107,23 @@
     </section>
 
     <section id="panel-mcp" class="panel">
-      <h2>🔌 Dark AI MCP Server</h2>
-      <p class="hint">The sellable bundle is <strong>DARK AI desktop exe + darkai-mcp server exe</strong>.
+      <h2>🔌 Dark AI MCP Server <span class="pill">Premium bundle</span></h2>
+      <p class="hint">The sellable bundle is <strong>DARK AI desktop exe + darkai-mcp server exe</strong> (Premium, $100/month).
       The MCP server lets Claude Desktop, Cursor and other MCP clients use Dark AI tools —
       chat with your offline local model, plan, build website/n8n/mobile/QA files, code help, memory and calculator —
-      even without internet, when a local model (Ollama / llama.cpp / LM Studio) is installed.</p>
+      even without internet, when a local model (Ollama / llama.cpp / LM Studio) is installed.
+      The $10 Demo does not include the MCP bundle.</p>
       <div class="card">
-        <h3>Client config (copy-ready)</h3>
+        <h3>Client config (copy-ready, Premium)</h3>
         <p class="hint">Adjust the path to where <span class="mono">darkai-mcp.exe</span> is installed. No secrets in this config.</p>
         <pre id="mcpConfig"></pre>
         <button id="copyMcp" class="btn primary">Copy MCP config</button>
-        <div id="mcpStatus" class="fine"></div>
+        <div id="mcpStatus" class="fine" role="status"></div>
       </div>
       <div class="card">
         <h3>First-run offline setup</h3>
         <ol>
-          <li>Install Ollama from ollama.com (free).</li>
+          <li>Install Ollama from ollama.com.</li>
           <li>Run: <span class="mono">ollama pull llama3.1</span> (model weights download separately — size/licensing).</li>
           <li>In Dark AI Settings → Offline AI / MCP, test the connection.</li>
           <li>Add the MCP config above to Claude Desktop / Cursor and restart that app.</li>
@@ -127,57 +133,106 @@
 
     <section id="panel-settings" class="panel">
       <h2>⚙️ Settings</h2>
+      <p class="hint">Settings and status stay visible before activation. Chat and tools unlock only with a paid Demo or Premium entitlement.</p>
       <div class="card">
-        <h3>Offline AI / MCP (local model — no internet needed)</h3>
+        <h3>Offline AI / MCP (Demo: limited local model · Premium: full local model)</h3>
         <label>Ollama URL <input id="ollamaUrl"></label>
         <label>Ollama model <input id="ollamaModel"></label>
         <button id="testOllama" class="btn">Test Ollama connection</button>
         <label>Local LLM URL (LM Studio / llama.cpp, OpenAI-compatible) <input id="localLlmUrl"></label>
         <label>Local LLM model <input id="localLlmModel"></label>
         <button id="testLocal" class="btn">Test local LLM connection</button>
-        <div id="localStatus" class="fine"></div>
-        <p class="hint">Model weights are downloaded separately (e.g. <span class="mono">ollama pull llama3.1</span>) because of size and licensing — they are not inside the exe.</p>
+        <div id="localStatus" class="fine" role="status"></div>
+        <p class="hint">Model weights are downloaded separately (e.g. <span class="mono">ollama pull llama3.1</span>) because of size and licensing — they are not inside the exe.
+        Demo chat only ever calls a localhost model; cloud/BYOK/backend routing is Premium only.</p>
       </div>
       <div class="card">
-        <h3>Cloud AI (Paid)</h3>
+        <h3>Cloud AI <span class="pill">Premium</span></h3>
         <label>Dark AI server URL (Phase 2 backend) <input id="backendUrl" placeholder="https://api.your-darkai-server.example/v1"></label>
         <label>Dark AI access token <input id="backendToken" type="password" autocomplete="off" placeholder="Leave blank to keep saved token"></label>
         <label>BYOK base URL (OpenAI-compatible) <input id="byokBaseUrl"></label>
         <label>BYOK API key <input id="byokKey" type="password" autocomplete="off" placeholder="Leave blank to keep saved key"></label>
         <label>Cloud model <input id="model"></label>
-        <label>Chat routing
+        <label>Chat routing (Premium)
           <select id="routing">
-            <option value="offline-first">Offline local model first, then cloud (Paid)</option>
-            <option value="cloud-first">Cloud first, then offline (Paid)</option>
-            <option value="demo-only">Demo brain only</option>
+            <option value="offline-first">Offline local model first, then cloud (Premium)</option>
+            <option value="cloud-first">Cloud first, then offline (Premium)</option>
           </select>
         </label>
         <div id="secretInfo" class="fine"></div>
         <button id="saveSettings" class="btn primary">Save settings</button>
         <button id="clearSecrets" class="btn">Clear saved keys</button>
-        <div id="settingsStatus" class="fine"></div>
+        <div id="settingsStatus" class="fine" role="status"></div>
       </div>
     </section>
 
     <section id="panel-license" class="panel">
-      <h2>💎 Dark AI Paid — $100/month</h2>
+      <div class="hero">
+        <div class="hero-eyebrow">⬛ DARK AI · PREMIUM AI AGENT</div>
+        <h2>Everything is paid. Pick your access.</h2>
+        <p>Try Dark AI for <strong>1 day for $10</strong>, or go all-in with <strong>Premium at $100/month</strong> —
+        offline local-model AI, cloud AI, desktop tools, workspace files, generators, MCP bundle, memory, voice and exports.</p>
+      </div>
       <div class="pricing">
-        <div class="card"><h3>Free demo</h3><p class="amount">$0</p><ul>
-          <li>5 offline demo chats/day</li><li>Watermarked previews</li><li>No downloads / tools / live AI</li></ul></div>
-        <div class="card premium"><h3>Paid Premium</h3><p class="amount">$100<span>/month</span></p><ul>
-          <li>Offline local-model AI + cloud AI</li><li>Desktop tools, workspace files, commands</li>
-          <li>Website / n8n / mobile / QA generation</li><li>MCP server bundle, memory, voice, exports</li>
-          <li>Priority support</li></ul></div>
+        <div class="card price-card demo-card">
+          <div class="pill">DEMO · 1 DAY ONLY</div>
+          <h3>Demo Access</h3>
+          <p class="amount">$10<span> one-time</span></p>
+          <ul>
+            <li>Valid <strong>1 day only</strong> (24 hours from activation)</li>
+            <li><strong>50 total</strong> chats / tool uses in that day</li>
+            <li>Offline demo brain / limited local model</li>
+            <li>Watermarked previews only · 1 template · 5 memory notes</li>
+            <li>Use in the app only — no file downloads, full exports, workspace writes, or command runner</li>
+            <li>File attach and voice are Premium only</li>
+          </ul>
+          <p class="terms"><strong>No refund</strong> on the $10 Demo. Pay before use — chat and tools stay locked until activation.</p>
+        </div>
+        <div class="card price-card premium">
+          <div class="pill pill-premium">PREMIUM · BEST VALUE</div>
+          <h3>Premium</h3>
+          <p class="amount">$100<span>/month</span></p>
+          <ul>
+            <li>All tools: offline local model + BYOK/backend cloud AI</li>
+            <li>All downloads/exports, workspace files, generators</li>
+            <li>Allowlisted commands with your approval</li>
+            <li>Website / n8n / mobile / QA generation, every template</li>
+            <li>MCP server bundle, unlimited memory, file attach, voice</li>
+            <li>Priority support</li>
+          </ul>
+          <p class="terms">Cancel anytime. <strong>No refund for the current period</strong>, unless required by law or the payment provider.</p>
+        </div>
+      </div>
+      <div class="card pay-card">
+        <h3>💳 Pay now via PayPal (manual activation)</h3>
+        <p>Send <strong>$10</strong> (Demo, 1 day, no refund) or <strong>$100</strong> (Premium, first month) via PayPal to:</p>
+        <p class="paypal-row"><span id="paypalEmail" class="mono paypal-email">gsavla1234@gmail.com</span>
+          <button id="copyPaypal" class="btn small">Copy PayPal email</button></p>
+        <div id="paypalStatus" class="fine" role="status"></div>
+        <ol>
+          <li>In the PayPal note, include: <strong>your buyer email, the plan</strong> (Demo $10 / Premium $100/month),
+              and your <strong>Dark AI username/email</strong>.</li>
+          <li>Then email the <strong>receipt/screenshot + PayPal transaction ID</strong> to
+              <span class="mono">gsavla6@gmail.com</span>.</li>
+          <li>Activation is <strong>manual after payment verification</strong> — not instant or automatic.
+              You will receive your license key / activation by email.</li>
+        </ol>
+        <p class="hint"><strong>Download links are sent after payment verification</strong> (manual PayPal route above;
+        signed/private download URLs arrive with the Phase 2 backend). There is no public direct download —
+        once paid, then only downloads and full exports unlock. The $10 Demo is in-app preview only, with no file downloads.</p>
+        <p class="hint">Card checkout via Paddle (global) and Razorpay (India) arrives with the Phase 2 backend.
+        Until the Phase 2 license server is live, this desktop gate is front-end/local enforcement.</p>
       </div>
       <div class="card">
-        <h3>Activate Paid</h3>
-        <p class="hint">Enter the license key you received after payment. It is validated by the Dark AI server
-        (set the server URL in Settings). Type <span class="mono">PREVIEW</span> to preview the Paid UI for this session only — that is not a license.</p>
+        <h3>Activate Demo / Premium</h3>
+        <p class="hint">Enter the license key you received after payment verification. It is validated by the Dark AI
+        Phase 2 server (set the server URL in Settings), which returns your Demo or Premium plan and expiry.
+        An expired Demo locks automatically.</p>
         <label>License key <input id="licenseKey" autocomplete="off"></label>
-        <button id="activate" class="btn primary">Activate Paid</button>
+        <button id="activate" class="btn primary">Activate</button>
         <button id="deactivate" class="btn">Deactivate</button>
         <button id="requestAccess" class="btn">Request access by email</button>
-        <div id="licenseStatus" class="fine"></div>
+        <div id="licenseStatus" class="fine" role="status"></div>
       </div>
     </section>
   </main>

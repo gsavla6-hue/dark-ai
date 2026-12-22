@@ -13,6 +13,7 @@
  * framed input is also accepted for robustness. Stdout is protocol-only;
  * all logging goes to stderr.
  */
+const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -20,10 +21,40 @@ const path = require("path");
 const VERSION = "1.0.0";
 const SERVER_INFO = { name: "darkai-mcp", version: VERSION };
 const SUPPORTED_PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
-const FREE_DAILY_TOOL_LIMIT = 10;
-const PRICE_TEXT = "DARK AI Paid is $100/month (premium, approval-based). " +
-  "Free is a very limited demo: " + FREE_DAILY_TOOL_LIMIT + " MCP tool calls/day, offline demo brain. " +
-  "Request access: gsavla6@gmail.com (subject: DARK AI Access Request).";
+const DEMO_CALL_LIMIT = 50;
+const DEMO_MEMORY_LIMIT = 5;
+const DEMO_DURATION_MS = 24 * 3600 * 1000; // 1 day only, from activation
+const PAYPAL_EMAIL = "gsavla1234@gmail.com";
+const ACTIVATION_EMAIL = "gsavla6@gmail.com";
+const PAYMENT_TEXT = [
+  "### 💳 How to pay (manual activation)",
+  "1. Pay via **PayPal to " + PAYPAL_EMAIL + "** — Demo **$10 one-time** or Full Paid **$100/month**.",
+  "2. In the PayPal note include: **your buyer email, the plan (Demo $10 or Paid $100/month), and your Dark AI username/email**.",
+  "3. Email the **receipt/screenshot + PayPal transaction ID** to **" + ACTIVATION_EMAIL + "** for manual activation / license key issue.",
+  "4. Activation is **manual, after payment verification** — it is not instant. " +
+    "**Download links are sent after payment verification** (there are no public direct download links). " +
+    "Automated checkout (Paddle/Razorpay), signed/private download URLs and the Phase 2 license server come later."
+].join("\n");
+const PRICE_TEXT = [
+  "## ⬛ DARK AI — Pricing",
+  "",
+  "> **Everything is paid.** Without a valid Demo or Paid entitlement, all tools are locked except `darkai_status` diagnostics.",
+  "",
+  "### [ DEMO — $10 one-time ]",
+  "- **Valid 1 day only** (24 hours from activation), **50 total** tool/chat calls in that day.",
+  "- Use only, watermarked previews — **NO full downloads, no full exports, no file writes**.",
+  "- Offline demo brain / limited local model, max " + DEMO_MEMORY_LIMIT + " memory notes.",
+  "- **NO REFUND** on the Demo.",
+  "",
+  "### [ FULL PAID — $100/month ] ★ Premium",
+  "- All tools, **all downloads and full exports**, local + configured cloud models, unlimited calls and memory.",
+  "- File writes when `DARKAI_WORKSPACE` is set and `DARKAI_ALLOW_WRITE=1`.",
+  "- Cancel anytime; **no refund for the current period** unless required by law or the payment provider.",
+  "",
+  PAYMENT_TEXT
+].join("\n");
+const DEMO_WATERMARK = "[⬛ DARK AI DEMO PREVIEW — $10 / 1 day / no refund. " +
+  "Full downloads/exports and file writes need Full Paid $100/month. Pay via PayPal: " + PAYPAL_EMAIL + "]";
 
 function log() {
   process.stderr.write("[darkai-mcp] " + Array.from(arguments).join(" ") + "\n");
@@ -58,6 +89,12 @@ function normalizeState(s) {
   if (!s.usage || s.usage.date !== today()) s.usage = { date: today(), toolCalls: 0, chats: 0 };
   if (!Array.isArray(s.memories)) s.memories = [];
   if (!s.licenseCache || typeof s.licenseCache !== "object") s.licenseCache = null;
+  // Demo usage is bound to one Demo entitlement (its effective expiry), so a
+  // 24-hour Demo that crosses UTC midnight still gets exactly 50 calls total.
+  if (!s.demoUsage || typeof s.demoUsage !== "object" ||
+      typeof s.demoUsage.callsUsed !== "number" || !(s.demoUsage.callsUsed >= 0)) {
+    s.demoUsage = { expiresAt: null, callsUsed: 0 };
+  }
   return s;
 }
 let state = loadState();
@@ -70,22 +107,68 @@ function saveState() {
   } catch (e) { log("state save failed:", e.message); }
 }
 
-/* ---------------- license / plan ---------------- */
+/* ---------------- license / plan ----------------
+ * Everything is paid. Entitlement comes only from the license server:
+ *   POST {DARKAI_LICENSE_SERVER_URL}/license/validate
+ *   body {licenseKey, product, version}
+ *   -> {plan: "demo"|"paid", expiresAt}
+ * There is no hardcoded unlock code. Without a valid demo/paid entitlement
+ * every tool is locked except darkai_status diagnostics.
+ * Demo: $10 one-time, 1 day only (24h from activation), 50 calls, no refund.
+ * Paid: $100/month. Validation is cached: a Demo cache never extends past
+ * the Demo expiry; a Paid cache is trusted offline for at most 24h. */
 let licenseCheckedAt = 0;
+function licenseKeyHash() {
+  return crypto.createHash("sha256").update(String(CONFIG.licenseKey || "")).digest("hex");
+}
+function lockedNote(reason) {
+  return "🔒 Locked — " + reason + " Everything is paid: Demo $10 one-time " +
+    "(1 day only, 50 calls, NO REFUND) or Full Paid $100/month. " +
+    "Pay via PayPal to " + PAYPAL_EMAIL + ", put your buyer email, plan and Dark AI " +
+    "username/email in the PayPal note, then email the receipt/screenshot + transaction ID to " +
+    ACTIVATION_EMAIL + " for manual activation (after verification, not instant). " +
+    "After activation, set DARKAI_LICENSE_SERVER_URL and DARKAI_LICENSE_KEY in the MCP client config.";
+}
+function cacheEntitlement(cache, now) {
+  // Returns a usable cached entitlement, or null. Cache is bound to the
+  // current license key by hash, so swapping keys cannot reuse a cache.
+  if (!cache || cache.valid !== true) return null;
+  if (cache.plan !== "demo" && cache.plan !== "paid") return null;
+  if (cache.licenseKeyHash !== licenseKeyHash()) return null;
+  if (!cache.checkedAt || !(cache.checkedAt <= now)) return null;
+  const expiresMs = cache.expiresAt ? Date.parse(cache.expiresAt) : NaN;
+  if (cache.plan === "demo") {
+    // Demo cache must not extend beyond expiry (and expiry is capped at
+    // first-seen + 24h when stored), so it dies with the Demo itself.
+    if (!isFinite(expiresMs) || expiresMs <= now) return null;
+    return { plan: "demo", source: "license-cache", expiresAt: cache.expiresAt };
+  }
+  if (isFinite(expiresMs) && expiresMs <= now) return null;
+  if (now - cache.checkedAt >= 24 * 3600 * 1000) return null; // Paid offline cache: 24h max
+  return { plan: "paid", source: "license-cache", expiresAt: cache.expiresAt || null };
+}
+function syncDemoUsage(effectiveExpiresAt) {
+  if (state.demoUsage.expiresAt !== effectiveExpiresAt) {
+    state.demoUsage = { expiresAt: effectiveExpiresAt, callsUsed: 0 };
+  }
+}
 async function checkLicense(force) {
   if (!CONFIG.licenseServerUrl || !CONFIG.licenseKey) {
-    return { plan: "free", source: "no-license-configured",
-      note: "Demo mode: set DARKAI_LICENSE_SERVER_URL and DARKAI_LICENSE_KEY (from your DARK AI Paid $100/month subscription) in the MCP client config to unlock Paid." };
+    return { plan: "none", source: "no-license-configured", expiresAt: null,
+      note: lockedNote("locked demo-mode: no license server/key configured, so there is no entitlement.") };
   }
   const now = Date.now();
   const cache = state.licenseCache;
-  if (!force && cache && cache.valid && cache.checkedAt && now - cache.checkedAt < 24 * 3600 * 1000 &&
-      (!cache.expiresAt || Date.parse(cache.expiresAt) > now)) {
-    return { plan: "paid", source: "license-cache", expiresAt: cache.expiresAt || null };
+  const cached = cacheEntitlement(cache, now);
+  if (!force && cached && now - cache.checkedAt < 60000) {
+    if (cached.plan === "demo") syncDemoUsage(cached.expiresAt);
+    return cached;
   }
-  if (!force && now - licenseCheckedAt < 60000 && cache) {
-    return cache.valid ? { plan: "paid", source: "license-cache", expiresAt: cache.expiresAt || null }
-                       : { plan: "free", source: "license-invalid" };
+  if (!force && now - licenseCheckedAt < 60000 && cache &&
+      cache.licenseKeyHash === licenseKeyHash() && cache.valid !== true) {
+    return { plan: "none", source: cache.source || "license-invalid",
+      expiredPlan: cache.expiredPlan || null, expiresAt: cache.expiresAt || null,
+      note: lockedNote(cache.note || "the license server did not validate this key.") };
   }
   licenseCheckedAt = now;
   try {
@@ -95,40 +178,124 @@ async function checkLicense(force) {
       body: JSON.stringify({ licenseKey: CONFIG.licenseKey, product: "darkai-mcp", version: VERSION })
     }, 5000);
     const data = await res.json().catch(() => ({}));
-    const valid = res.ok && data && (data.valid === true || data.plan === "paid");
-    state.licenseCache = { valid: !!valid, checkedAt: now, expiresAt: data.expiresAt || null };
-    saveState();
-    return valid ? { plan: "paid", source: "license-server", expiresAt: data.expiresAt || null }
-                 : { plan: "free", source: "license-invalid", note: "License server did not validate this key." };
-  } catch (e) {
-    if (cache && cache.valid && (!cache.expiresAt || Date.parse(cache.expiresAt) > now)) {
-      return { plan: "paid", source: "license-cache-offline", expiresAt: cache.expiresAt || null,
-        note: "License server unreachable; using cached validation." };
+    let plan = data && (data.plan === "demo" || data.plan === "paid") ? data.plan : null;
+    if (!plan && res.ok && data && data.valid === true) plan = "paid"; // legacy server shape
+    const serverExpiresAt = data && data.expiresAt ? String(data.expiresAt) : null;
+    const serverExpiresMs = serverExpiresAt ? Date.parse(serverExpiresAt) : NaN;
+    if (!res.ok || !plan) {
+      const note = "the license server did not validate this key.";
+      state.licenseCache = { valid: false, plan: "none", source: "license-invalid", note: note,
+        checkedAt: now, expiresAt: null, licenseKeyHash: licenseKeyHash() };
+      saveState();
+      return { plan: "none", source: "license-invalid", expiresAt: null, note: lockedNote(note) };
     }
-    return { plan: "free", source: "license-unreachable", note: "License server unreachable: " + e.message };
+    if (plan === "demo" && !isFinite(serverExpiresMs)) {
+      const note = "the Demo entitlement has no expiry, so it cannot be honoured (Demo is 1 day only).";
+      state.licenseCache = { valid: false, plan: "none", source: "license-invalid", note: note,
+        checkedAt: now, expiresAt: null, licenseKeyHash: licenseKeyHash() };
+      saveState();
+      return { plan: "none", source: "license-invalid", expiresAt: null, note: lockedNote(note) };
+    }
+    if (isFinite(serverExpiresMs) && serverExpiresMs <= now) {
+      const note = plan === "demo"
+        ? "your $10 Demo has expired (1 day only, no refund). Upgrade to Full Paid $100/month to continue."
+        : "your Paid entitlement has expired. Renew Full Paid $100/month to continue.";
+      state.licenseCache = { valid: false, plan: "none", expiredPlan: plan, source: "license-expired",
+        note: note, checkedAt: now, expiresAt: serverExpiresAt, licenseKeyHash: licenseKeyHash() };
+      saveState();
+      return { plan: "none", expiredPlan: plan, source: "license-expired",
+        expiresAt: serverExpiresAt, note: lockedNote(note) };
+    }
+    // Demo expiry is capped at 24h from when this entitlement was first seen,
+    // even if a server ever returns a longer expiry.
+    let effectiveExpiresAt = serverExpiresAt;
+    let firstSeenAt = now;
+    if (plan === "demo") {
+      if (cache && cache.plan === "demo" && cache.serverExpiresAt === serverExpiresAt &&
+          cache.licenseKeyHash === licenseKeyHash() && cache.firstSeenAt) {
+        firstSeenAt = cache.firstSeenAt;
+      }
+      const effectiveMs = Math.min(serverExpiresMs, firstSeenAt + DEMO_DURATION_MS);
+      if (effectiveMs <= now) {
+        const note = "your $10 Demo has expired (1 day only, no refund). Upgrade to Full Paid $100/month to continue.";
+        state.licenseCache = { valid: false, plan: "none", expiredPlan: "demo", source: "license-expired",
+          note: note, checkedAt: now, expiresAt: new Date(effectiveMs).toISOString(),
+          licenseKeyHash: licenseKeyHash() };
+        saveState();
+        return { plan: "none", expiredPlan: "demo", source: "license-expired",
+          expiresAt: new Date(effectiveMs).toISOString(), note: lockedNote(note) };
+      }
+      effectiveExpiresAt = new Date(effectiveMs).toISOString();
+      syncDemoUsage(effectiveExpiresAt);
+    }
+    state.licenseCache = { valid: true, plan: plan, source: "license-server", checkedAt: now,
+      expiresAt: effectiveExpiresAt, serverExpiresAt: serverExpiresAt, firstSeenAt: firstSeenAt,
+      licenseKeyHash: licenseKeyHash() };
+    saveState();
+    return { plan: plan, source: "license-server", expiresAt: effectiveExpiresAt };
+  } catch (e) {
+    if (cached) {
+      if (cached.plan === "demo") syncDemoUsage(cached.expiresAt);
+      return { plan: cached.plan, source: "license-cache-offline", expiresAt: cached.expiresAt,
+        note: "License server unreachable; using cached validation (Demo cache ends at Demo expiry; Paid cache lasts at most 24h offline)." };
+    }
+    return { plan: "none", source: "license-unreachable", expiresAt: null,
+      note: lockedNote("the license server is unreachable (" + e.message + ") and there is no valid cached entitlement.") };
   }
+}
+function demoCallsUsed(lic) {
+  if (!lic || lic.plan !== "demo") return 0;
+  if (state.demoUsage.expiresAt !== lic.expiresAt) return 0;
+  return Math.min(DEMO_CALL_LIMIT, state.demoUsage.callsUsed);
 }
 async function planInfo() {
   const lic = await checkLicense(false);
-  const used = state.usage.toolCalls;
+  const used = demoCallsUsed(lic);
   return {
     plan: lic.plan, license: lic,
-    freeDailyLimit: FREE_DAILY_TOOL_LIMIT,
-    toolCallsToday: used,
-    remainingToday: lic.plan === "paid" ? "unlimited" : Math.max(0, FREE_DAILY_TOOL_LIMIT - used)
+    locked: lic.plan === "none",
+    expiresAt: lic.expiresAt || null,
+    demoCallLimit: DEMO_CALL_LIMIT,
+    demoCallsUsed: lic.plan === "demo" ? used : 0,
+    remainingDemoCalls: lic.plan === "demo" ? Math.max(0, DEMO_CALL_LIMIT - used) : 0,
+    toolCallsToday: state.usage.toolCalls
   };
 }
-async function enforceFreeLimit(toolName) {
-  if (toolName === "darkai_status") return null;
+function lockedMessage(lic) {
+  return "## 🔒 DARK AI is locked\n\n" + (lic.note || lockedNote("no valid entitlement.")) +
+    "\n\n" + PRICE_TEXT;
+}
+/* Gate every tool except darkai_status. Returns {lic} when entitled (Demo
+ * calls are counted here, exactly once per tool/chat call), or {error}. */
+async function enforceEntitlement(toolName) {
+  if (toolName === "darkai_status") return { lic: await checkLicense(false) };
   const lic = await checkLicense(false);
-  if (lic.plan === "paid") return null;
-  if (state.usage.toolCalls >= FREE_DAILY_TOOL_LIMIT) {
-    return "Free demo limit reached (" + FREE_DAILY_TOOL_LIMIT + " MCP tool calls/day). " + PRICE_TEXT +
-      " The limit resets tomorrow (UTC).";
+  if (lic.plan === "none") return { lic: lic, error: lockedMessage(lic) };
+  if (lic.plan === "demo") {
+    syncDemoUsage(lic.expiresAt);
+    if (state.demoUsage.callsUsed >= DEMO_CALL_LIMIT) {
+      return { lic: lic, error: "## 🔒 Demo limit reached\n\nYour $10 Demo allows " +
+        DEMO_CALL_LIMIT + " total tool/chat calls in its 1 day (24 hours from activation), and all " +
+        DEMO_CALL_LIMIT + " are used. **NO REFUND** on the Demo. Upgrade to Full Paid $100/month to continue.\n\n" +
+        PRICE_TEXT };
+    }
+    state.demoUsage.callsUsed += 1;
+    state.usage.toolCalls += 1;
+    saveState();
+    return { lic: lic };
   }
   state.usage.toolCalls += 1;
   saveState();
-  return null;
+  return { lic: lic }; // Paid: unlimited
+}
+function demoPreview(text) {
+  const body = String(text);
+  const limit = 1200;
+  const shown = body.length > limit ? body.slice(0, limit) + "\n\n… [preview truncated]" : body;
+  return DEMO_WATERMARK + "\n\n" + shown + "\n\n" + DEMO_WATERMARK +
+    "\nFull download / export / file write: Full Paid $100/month only. Pay via PayPal to " + PAYPAL_EMAIL +
+    " and email the receipt/screenshot + transaction ID to " + ACTIVATION_EMAIL +
+    " for manual activation.";
 }
 
 /* ---------------- http helper ---------------- */
@@ -183,13 +350,16 @@ async function probeLocalLlm() {
     return { configured: true, running: false, url: CONFIG.localLlmUrl, model: CONFIG.localLlmModel, error: e.message };
   }
 }
-async function chatWithLocalModel(message, mode) {
+async function chatWithLocalModel(message, mode, plan) {
   const messages = [
     { role: "system", content: systemPrompt(mode) },
     { role: "user", content: message }
   ];
   const errors = [];
-  if (CONFIG.localLlmUrl) {
+  // Demo is limited to the offline demo brain / a local model on this machine.
+  // Configured cloud model endpoints are a Full Paid feature.
+  const demoLocalOnly = plan === "demo";
+  if (CONFIG.localLlmUrl && !(demoLocalOnly && !isLocalUrl(CONFIG.localLlmUrl))) {
     try {
       const res = await fetchWithTimeout(CONFIG.localLlmUrl + "/v1/chat/completions", {
         method: "POST",
@@ -203,6 +373,12 @@ async function chatWithLocalModel(message, mode) {
       if (res.ok && text) return { text: text, source: "local-llm:" + CONFIG.localLlmModel };
       errors.push("local LLM HTTP " + res.status);
     } catch (e) { errors.push("local LLM: " + e.message); }
+  } else if (CONFIG.localLlmUrl && demoLocalOnly) {
+    errors.push("configured cloud model endpoint is Full Paid only; Demo uses a local model / offline demo brain");
+  }
+  if (demoLocalOnly && !isLocalUrl(CONFIG.ollamaUrl)) {
+    errors.push("non-local Ollama endpoint is Full Paid only; Demo uses a local model / offline demo brain");
+    return { text: null, source: "none", errors: errors };
   }
   try {
     const res = await fetchWithTimeout(CONFIG.ollamaUrl + "/api/chat", {
@@ -223,12 +399,12 @@ function offlineBrain(message, mode) {
   const q = String(message || "").toLowerCase();
   const label = "[DARK AI offline demo brain — no local model running. " +
     "Install Ollama and run: ollama pull " + CONFIG.ollamaModel + " for real offline AI.]\n\n";
-  if (/price|pricing|cost|paid|free|100/.test(q)) return label + PRICE_TEXT;
+  if (/price|pricing|cost|paid|demo|paypal|refund|100/.test(q)) return label + PRICE_TEXT;
   if (/selenium/.test(q)) return label + codeSnippet("selenium");
   if (/katalon|xray|jira/.test(q)) return label + codeSnippet("katalon-xray");
   if (/website|landing page|shop site/.test(q)) {
     return label + "Use the darkai_build_website tool with your business name, type and tagline — " +
-      "it generates a complete single-file HTML website you can preview and publish.";
+      "it generates a single-file HTML website (watermarked preview on Demo with no download, full download/export on Full Paid).";
   }
   if (/n8n|agent|automation/.test(q)) {
     return label + "Use darkai_create_n8n_agent (name, trigger, action, destination) to generate an " +
@@ -538,33 +714,33 @@ function writeWorkspaceFile(rel, content) {
 
 /* ---------------- MCP tools ---------------- */
 const TOOLS = [
-  { name: "darkai_chat", description: "Chat with DARK AI offline: local model (Ollama/LM Studio/llama.cpp) if running, otherwise labelled offline demo brain.",
+  { name: "darkai_chat", description: "[Demo $10/1 day or Paid $100/month] Chat with DARK AI: Paid = local + configured cloud models; Demo = limited local model / labelled offline demo brain. Locked without entitlement.",
     inputSchema: { type: "object", properties: {
       message: { type: "string", description: "User message" },
       mode: { type: "string", enum: ["general", "developer", "qa", "business", "career"], default: "general" }
     }, required: ["message"] } },
-  { name: "darkai_status", description: "DARK AI MCP status: version, local model runtime detected, plan and free limits remaining.",
+  { name: "darkai_status", description: "[Diagnostics — available without entitlement] DARK AI MCP status: version, plan (none/demo/paid), expiry, remaining Demo calls, pricing (Demo $10 one-time / 1 day / no refund; Paid $100/month), PayPal payment + manual activation steps, local model runtime.",
     inputSchema: { type: "object", properties: {} } },
-  { name: "darkai_plan", description: "Create a checklist plan (Markdown) for a goal.",
+  { name: "darkai_plan", description: "[Demo preview / Paid full] Create a checklist plan (Markdown) for a goal.",
     inputSchema: { type: "object", properties: { goal: { type: "string" } }, required: ["goal"] } },
-  { name: "darkai_build_website", description: "Generate a complete single-file HTML website. Optionally writes it inside DARKAI_WORKSPACE when outputPath is given and writing is enabled.",
+  { name: "darkai_build_website", description: "[Demo watermarked preview, no download / Paid full download+export] Generate a single-file HTML website. Paid only: optionally writes it inside DARKAI_WORKSPACE when outputPath is given, workspace is set and DARKAI_ALLOW_WRITE=1.",
     inputSchema: { type: "object", properties: {
       name: { type: "string" }, type: { type: "string" }, tagline: { type: "string" },
       theme: { type: "string", enum: ["dark", "light"], default: "dark" },
       outputPath: { type: "string", description: "Optional path inside DARKAI_WORKSPACE, e.g. site/index.html" }
     }, required: ["name"] } },
-  { name: "darkai_create_n8n_agent", description: "Generate a valid importable n8n workflow JSON for an automation agent.",
+  { name: "darkai_create_n8n_agent", description: "[Demo watermarked preview, no download / Paid full download+export] Generate an n8n workflow JSON for an automation agent. File write is Paid only.",
     inputSchema: { type: "object", properties: {
       name: { type: "string" }, trigger: { type: "string", enum: ["webhook", "schedule"], default: "webhook" },
       action: { type: "string" }, destination: { type: "string" },
       outputPath: { type: "string" }
     }, required: ["name"] } },
-  { name: "darkai_mobile_starter", description: "Generate React Native or Flutter starter code plus checklist.",
+  { name: "darkai_mobile_starter", description: "[Demo watermarked preview, no download / Paid full download+export] Generate React Native or Flutter starter code plus checklist. File write is Paid only.",
     inputSchema: { type: "object", properties: {
       appName: { type: "string" }, platform: { type: "string", enum: ["react-native", "flutter"], default: "react-native" },
       feature: { type: "string" }, outputPath: { type: "string" }
     }, required: ["appName"] } },
-  { name: "darkai_qa_report", description: "Generate a Markdown QA/stability report from check results.",
+  { name: "darkai_qa_report", description: "[Demo watermarked preview, no download / Paid full download+export] Generate a Markdown QA/stability report from check results. File write is Paid only.",
     inputSchema: { type: "object", properties: {
       url: { type: "string" },
       checks: { type: "array", items: { type: "object", properties: {
@@ -572,19 +748,19 @@ const TOOLS = [
       }, required: ["name", "pass"] } },
       outputPath: { type: "string" }
     }, required: ["url"] } },
-  { name: "darkai_code_snippet", description: "Get a code snippet: selenium, katalon-xray, or api-test.",
+  { name: "darkai_code_snippet", description: "[Demo watermarked preview / Paid full] Get a code snippet: selenium, katalon-xray, or api-test.",
     inputSchema: { type: "object", properties: {
       topic: { type: "string", enum: ["selenium", "katalon-xray", "api-test"], default: "selenium" }
     } } },
-  { name: "darkai_remember", description: "Save a local memory note (stored only on this machine).",
+  { name: "darkai_remember", description: "[Demo max 5 notes / Paid unlimited] Save a local memory note (stored only on this machine).",
     inputSchema: { type: "object", properties: { note: { type: "string" } }, required: ["note"] } },
-  { name: "darkai_recall", description: "Read back local memory notes, optionally filtered by a query word.",
+  { name: "darkai_recall", description: "[Demo/Paid] Read back local memory notes, optionally filtered by a query word.",
     inputSchema: { type: "object", properties: { query: { type: "string" } } } },
-  { name: "darkai_calculate", description: "Safely evaluate an arithmetic expression (no eval). Supports + - * / % ^ parentheses sqrt/abs/floor/ceil/round pi e.",
+  { name: "darkai_calculate", description: "[Demo/Paid] Safely evaluate an arithmetic expression (no eval). Supports + - * / % ^ parentheses sqrt/abs/floor/ceil/round pi e.",
     inputSchema: { type: "object", properties: { expression: { type: "string" } }, required: ["expression"] } },
-  { name: "darkai_read_file", description: "Read a text file inside DARKAI_WORKSPACE only (max 512 KB).",
+  { name: "darkai_read_file", description: "[Demo preview / Paid full] Read a text file inside DARKAI_WORKSPACE only (max 512 KB).",
     inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } },
-  { name: "darkai_write_file", description: "Write a text file inside DARKAI_WORKSPACE only. Requires DARKAI_ALLOW_WRITE=1.",
+  { name: "darkai_write_file", description: "[Paid $100/month only] Write a text file inside DARKAI_WORKSPACE only. Requires workspace set and DARKAI_ALLOW_WRITE=1. Demo cannot write files.",
     inputSchema: { type: "object", properties: {
       path: { type: "string" }, content: { type: "string" }
     }, required: ["path", "content"] } }
@@ -597,13 +773,51 @@ async function statusObject() {
   const plan = await planInfo();
   const ollama = await probeOllama();
   const localLlm = await probeLocalLlm();
+  const badge = plan.plan === "paid" ? "[ FULL PAID — $100/month ] ★"
+    : plan.plan === "demo" ? "[ DEMO — $10 one-time / 1 day / NO REFUND ]"
+    : "[ LOCKED — no entitlement ]";
   return {
     server: SERVER_INFO, transport: "stdio",
-    plan: plan.plan, licenseSource: plan.license.source,
+    summary: "## ⬛ DARK AI MCP — " + badge + "\n\n" +
+      "- **Plan:** " + plan.plan + (plan.locked ? " (locked demo-mode; only darkai_status diagnostics run)" : "") + "\n" +
+      "- **Expires:** " + (plan.expiresAt || "—") + "\n" +
+      "- **Remaining Demo calls:** " + plan.remainingDemoCalls + " of " + DEMO_CALL_LIMIT +
+      (plan.plan === "paid" ? " (Paid calls are unlimited)" : "") + "\n" +
+      "- **Pricing:** Demo $10 one-time / 1 day only / 50 calls / NO REFUND · Full Paid $100/month " +
+      "(cancel anytime; no refund for the current period unless required by law or the payment provider)\n" +
+      "- **Pay:** PayPal to " + PAYPAL_EMAIL + " (note: buyer email, plan, Dark AI username/email), then email " +
+      "receipt/screenshot + transaction ID to " + ACTIVATION_EMAIL + " for manual activation after verification (not instant). " +
+      "Download links are sent after payment verification — no public direct download links.",
+    plan: plan.plan, locked: plan.locked,
+    mode: plan.plan === "none" ? "locked-demo-mode" : plan.plan,
+    licenseSource: plan.license.source,
     licenseNote: plan.license.note || null,
-    freeDailyLimit: plan.freeDailyLimit, toolCallsToday: plan.toolCallsToday,
-    remainingToday: plan.remainingToday,
+    expiredPlan: plan.license.expiredPlan || null,
+    expiresAt: plan.expiresAt,
+    demo: {
+      price: "$10 one-time", duration: "1 day only (24 hours from activation)",
+      callLimit: DEMO_CALL_LIMIT, callsUsed: plan.demoCallsUsed,
+      remainingCalls: plan.remainingDemoCalls, memoryLimit: DEMO_MEMORY_LIMIT,
+      exports: "use only, watermarked previews; NO full downloads, no full exports, no file writes",
+      model: "offline demo brain / limited local model",
+      refund: "NO REFUND"
+    },
+    remainingDemoCalls: plan.remainingDemoCalls,
+    paid: {
+      price: "$100/month", calls: "unlimited", memory: "unlimited",
+      exports: "all tools, all downloads and full exports; local + configured cloud models",
+      fileWrites: "when DARKAI_WORKSPACE is set and DARKAI_ALLOW_WRITE=1",
+      refund: "Cancel anytime; no refund for the current period unless required by law or the payment provider."
+    },
     pricing: PRICE_TEXT,
+    payment: {
+      method: "PayPal (manual activation until Phase 2 license server; Paddle/Razorpay planned)",
+      paypalEmail: PAYPAL_EMAIL, activationEmail: ACTIVATION_EMAIL,
+      instructions: PAYMENT_TEXT,
+      downloads: "Download links are sent after payment verification (manual PayPal today; signed/private URLs in Phase 2). Demo: no full downloads. Paid $100/month: all downloads/exports and file-write tools.",
+      instant: false
+    },
+    toolCallsToday: plan.toolCallsToday,
     offlineModel: {
       ollama: ollama, localLlm: localLlm,
       activeBrain: localLlm.running ? "local-llm:" + CONFIG.localLlmModel
@@ -616,69 +830,67 @@ async function statusObject() {
 }
 async function callTool(name, args) {
   args = args || {};
-  const limited = await enforceFreeLimit(name);
-  if (limited) return textResult(limited, true);
+  const gate = await enforceEntitlement(name);
+  if (gate.error) return textResult(gate.error, true);
+  const lic = gate.lic;
+  const isDemo = lic.plan === "demo";
+  // Generator helper: Paid gets the full export (and the file write when an
+  // outputPath is given); Demo gets a watermarked preview and nothing is written.
+  function exportResult(label, body, outputPath) {
+    if (isDemo) {
+      return textResult(demoPreview(body) + (outputPath
+        ? "\n\n[Demo: file NOT written to " + outputPath + " — file writes are Full Paid only.]" : ""));
+    }
+    if (outputPath) {
+      const written = writeWorkspaceFile(outputPath, body);
+      return textResult(label + " written to " + written + "\n\n" + body);
+    }
+    return textResult(body);
+  }
   switch (name) {
     case "darkai_status":
       return textResult(JSON.stringify(await statusObject(), null, 2));
     case "darkai_chat": {
       if (!args.message) return textResult("message is required", true);
       state.usage.chats += 1; saveState();
-      const r = await chatWithLocalModel(String(args.message), args.mode || "general");
-      if (r.text) return textResult(r.text + "\n\n— via " + r.source + " (offline, on this machine)");
+      const r = await chatWithLocalModel(String(args.message), args.mode || "general", lic.plan);
+      const demoTag = isDemo ? "\n\n" + DEMO_WATERMARK : "";
+      if (r.text) return textResult(r.text + "\n\n— via " + r.source +
+        (isLocalUrl(CONFIG.ollamaUrl) || isLocalUrl(CONFIG.localLlmUrl) ? " (offline, on this machine)" : "") + demoTag);
       return textResult(offlineBrain(String(args.message), args.mode || "general") +
-        "\n(Local model not reachable: " + (r.errors || []).join("; ") + ")");
+        "\n(Local model not reachable: " + (r.errors || []).join("; ") + ")" + demoTag);
     }
     case "darkai_plan":
       if (!args.goal) return textResult("goal is required", true);
-      return textResult(buildPlan(args.goal));
-    case "darkai_build_website": {
-      const html = buildWebsite(args);
-      if (args.outputPath) {
-        const written = writeWorkspaceFile(args.outputPath, html);
-        return textResult("Website written to " + written + "\n\n" + html);
-      }
-      return textResult(html);
+      return isDemo ? textResult(demoPreview(buildPlan(args.goal)))
+                    : textResult(buildPlan(args.goal));
+    case "darkai_build_website":
+      return exportResult("Website", buildWebsite(args), args.outputPath);
+    case "darkai_create_n8n_agent":
+      return exportResult("n8n workflow", buildN8n(args), args.outputPath);
+    case "darkai_mobile_starter":
+      return exportResult("Mobile starter", buildMobileStarter(args), args.outputPath);
+    case "darkai_qa_report":
+      return exportResult("QA report", buildQaReport(args), args.outputPath);
+    case "darkai_code_snippet": {
+      const snippet = codeSnippet(args.topic || "selenium");
+      return isDemo ? textResult(demoPreview(snippet)) : textResult(snippet);
     }
-    case "darkai_create_n8n_agent": {
-      const json = buildN8n(args);
-      if (args.outputPath) {
-        const written = writeWorkspaceFile(args.outputPath, json);
-        return textResult("n8n workflow written to " + written + "\n\n" + json);
-      }
-      return textResult(json);
-    }
-    case "darkai_mobile_starter": {
-      const code = buildMobileStarter(args);
-      if (args.outputPath) {
-        const written = writeWorkspaceFile(args.outputPath, code);
-        return textResult("Mobile starter written to " + written + "\n\n" + code);
-      }
-      return textResult(code);
-    }
-    case "darkai_qa_report": {
-      const report = buildQaReport(args);
-      if (args.outputPath) {
-        const written = writeWorkspaceFile(args.outputPath, report);
-        return textResult("QA report written to " + written + "\n\n" + report);
-      }
-      return textResult(report);
-    }
-    case "darkai_code_snippet":
-      return textResult(codeSnippet(args.topic || "selenium"));
     case "darkai_remember": {
       if (!args.note) return textResult("note is required", true);
-      const lic = await checkLicense(false);
-      if (lic.plan !== "paid" && state.memories.length >= 5) {
-        return textResult("Free demo memory limit reached (5 notes). " + PRICE_TEXT, true);
+      if (isDemo && state.memories.length >= DEMO_MEMORY_LIMIT) {
+        return textResult("## 🔒 Demo memory limit reached\n\nThe $10 Demo (1 day only, no refund) allows " +
+          DEMO_MEMORY_LIMIT + " memory notes. Full Paid $100/month has unlimited memory.\n\n" + PRICE_TEXT, true);
       }
       state.memories.push({ text: String(args.note).slice(0, 1000), at: new Date().toISOString() });
       saveState();
-      return textResult("Remembered locally (" + state.memories.length + " notes).");
+      return textResult("Remembered locally (" + state.memories.length + " notes" +
+        (isDemo ? ", Demo max " + DEMO_MEMORY_LIMIT : "") + ").");
     }
     case "darkai_recall": {
       const q = String(args.query || "").toLowerCase();
-      const notes = state.memories.filter((m) => !q || m.text.toLowerCase().indexOf(q) >= 0);
+      let notes = state.memories.filter((m) => !q || m.text.toLowerCase().indexOf(q) >= 0);
+      if (isDemo) notes = notes.slice(0, DEMO_MEMORY_LIMIT);
       if (!notes.length) return textResult("No local memory notes" + (q ? " matching \"" + q + "\"" : "") + ".");
       return textResult(notes.map((m, idx) => (idx + 1) + ". " + m.text + " (" + m.at + ")").join("\n"));
     }
@@ -686,9 +898,16 @@ async function callTool(name, args) {
       const value = calculate(args.expression);
       return textResult(String(args.expression) + " = " + value);
     }
-    case "darkai_read_file":
-      return textResult(readWorkspaceFile(args.path));
+    case "darkai_read_file": {
+      const body = readWorkspaceFile(args.path);
+      return isDemo ? textResult(demoPreview(body)) : textResult(body);
+    }
     case "darkai_write_file": {
+      if (isDemo) {
+        return textResult("## 🔒 File writes are Full Paid only\n\nThe $10 Demo (1 day only, no refund) " +
+          "cannot download, write files or export in full. Upgrade to Full Paid $100/month, then set " +
+          "DARKAI_WORKSPACE and DARKAI_ALLOW_WRITE=1.\n\n" + PRICE_TEXT, true);
+      }
       const written = writeWorkspaceFile(args.path, args.content);
       return textResult("Written: " + written);
     }
@@ -699,11 +918,11 @@ async function callTool(name, args) {
 
 /* ---------------- prompts & resources ---------------- */
 const PROMPTS = [
-  { name: "darkai_developer", description: "Developer Mind: root cause, minimal fix, code, regression test.",
+  { name: "darkai_developer", description: "Developer Mind: root cause, minimal fix, code, regression test. Tool use needs Demo $10/1 day or Paid $100/month entitlement.",
     arguments: [{ name: "problem", description: "Bug or coding task", required: true }] },
-  { name: "darkai_qa_tester", description: "QA Tester: test cases, automation plan, stability checks.",
+  { name: "darkai_qa_tester", description: "QA Tester: test cases, automation plan, stability checks. Tool use needs Demo $10/1 day or Paid $100/month entitlement.",
     arguments: [{ name: "feature", description: "Feature or URL to test", required: true }] },
-  { name: "darkai_business", description: "Business advisor: customers, pricing, costs, next actions.",
+  { name: "darkai_business", description: "Business advisor: customers, pricing, costs, next actions. Tool use needs Demo $10/1 day or Paid $100/month entitlement.",
     arguments: [{ name: "idea", description: "Business idea or product", required: true }] }
 ];
 function getPrompt(name, args) {
@@ -721,9 +940,9 @@ function getPrompt(name, args) {
 }
 const RESOURCES = [
   { uri: "darkai://pricing", name: "DARK AI pricing", mimeType: "text/plain",
-    description: "Free demo vs Paid $100/month" },
+    description: "Demo $10 one-time / 1 day / 50 calls / no refund vs Full Paid $100/month; PayPal payment + manual activation" },
   { uri: "darkai://status", name: "DARK AI status", mimeType: "application/json",
-    description: "Plan, limits, local model runtime" },
+    description: "Plan (none/demo/paid), expiry, remaining Demo calls, pricing, local model runtime" },
   { uri: "darkai://tools-guide", name: "DARK AI tools guide", mimeType: "text/plain",
     description: "What each MCP tool does" }
 ];

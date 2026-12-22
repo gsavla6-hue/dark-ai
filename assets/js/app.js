@@ -1,13 +1,18 @@
 "use strict";
-/* DARK AI public MVP — fresh, static, no backend, no hardcoded secrets.
-   Paid gate note: this is a front-end demo gate only, NOT secure payment
-   enforcement. Real launch needs backend auth + payments + entitlements. */
+/* DARK AI public MVP — everything paid, no unpaid tier. Static, no backend,
+   no hardcoded secrets. Gate note: front-end only, NOT secure payment
+   enforcement. Phase 2 license server (POST /license/validate) must return
+   plan demo/paid + expiry and enforce entitlements server-side. */
 const $ = (id) => document.getElementById(id);
-const DEMO_DAILY_LIMIT = 5;
+const DEMO_TOTAL_LIMIT = 50;
+const DEMO_DURATION_MS = 24 * 60 * 60 * 1000; /* Demo: 1 day only */
+const DEMO_MEMORY_LIMIT = 5;
+const LICENSE_VALIDATE_URL = ""; /* Phase 2: POST /license/validate; empty in static MVP */
 /* Owner preview code is checked by SHA-256 hash so the code itself is not
-   published in this public repo. Still a front-end demo gate only, not
-   payment security; see README "Making it truly paid". */
-const DEMO_PAID_CODE_SHA256 = "cd78f9fcdcc7e57aaf9642f3a8a61d2c21d7e2be1b12b5bbc9e7e77f40663828";
+   published in this public repo. Owner preview only — not a customer
+   Demo/Paid activation code. Customer codes are validated in Phase 2 by
+   the license server; no universal customer code exists in this static MVP. */
+const OWNER_PREVIEW_CODE_SHA256 = "cd78f9fcdcc7e57aaf9642f3a8a61d2c21d7e2be1b12b5bbc9e7e77f40663828";
 async function sha256Hex(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -28,14 +33,14 @@ const MODELS = [
   ["Anthropic","Claude 3.5 Sonnet","claude-3-5-sonnet",false,"Balanced quality"],
   ["Anthropic","Claude 3.5 Haiku","claude-3-5-haiku",false,"Fast + cheap"],
   ["Anthropic","Claude 3 Opus","claude-3-opus",false,"Legacy flagship"],
-  ["Google","Gemini 2.5 Flash","gemini-2.5-flash",true,"Fast multimodal (Gemini free highlight)"],
+  ["Google","Gemini 2.5 Flash","gemini-2.5-flash",true,"Fast multimodal (Gemini demo highlight)"],
   ["Google","Gemini 2.5 Pro","gemini-2.5-pro",false,"Advanced reasoning"],
   ["Google","Gemini 2.0 Flash","gemini-2.0-flash",false,"Fast multimodal"],
   ["Google","Gemini 1.5 Pro","gemini-1.5-pro",false,"Very long context"],
   ["Google","Gemini 1.5 Flash","gemini-1.5-flash",false,"Cheap long context"],
   ["Google","Gemma 3 27B","gemma-3-27b",false,"Open weights"],
   ["Google","Gemma 2 9B","gemma-2-9b",false,"Open, efficient"],
-  ["Meta","LLaMA 3.3 70B","llama-3.3-70b",true,"Open flagship (LLaMA free highlight)"],
+  ["Meta","LLaMA 3.3 70B","llama-3.3-70b",true,"Open flagship (LLaMA demo highlight)"],
   ["Meta","LLaMA 3.1 405B","llama-3.1-405b",false,"Largest open model"],
   ["Meta","LLaMA 3.1 70B","llama-3.1-70b",false,"Strong open chat"],
   ["Meta","LLaMA 3.1 8B","llama-3.1-8b",false,"Fast open chat"],
@@ -64,7 +69,7 @@ const MODELS = [
 ];
 
 const TEMPLATES = [
-  ["Sample (Free): Plan anything","Goal: …\nConstraints (time/budget): …\nGive me a step-by-step plan, risks, and the first 3 actions today."],
+  ["Demo template: Plan anything (Included in Demo)","Goal: …\nConstraints (time/budget): …\nGive me a step-by-step plan, risks, and the first 3 actions today."],
   ["Debug code (Paid)","Language/framework: …\nError: …\nCode: …\nFind root cause, minimal fix, and a regression test."],
   ["Selenium test (Paid)","Write a Java Selenium + TestNG test for: … Include waits, assertions, page object, no Thread.sleep."],
   ["Katalon + Xray (Paid)","Katalon Studio (Groovy): map Tests under a Test Execution created via API, using only Jira email + API token. Steps + code."],
@@ -95,53 +100,127 @@ const MODE_PROMPTS = {
 const mode = () => ($("modeSelect") ? $("modeSelect").value : "General");
 let lastSiteHtml = "", lastAgentJson = "", lastAppCode = "", lastAppFile = "App.tsx", lastReport = "";
 
-/* ---------- plan / gating ---------- */
-const plan = () => localStorage.getItem("darkai_plan") === "paid" ? "paid" : "free";
+/* ---------- plan / gating: none / demo / paid (everything paid) ---------- */
+function plan() {
+  const raw = localStorage.getItem("darkai_plan");
+  if (raw === "demo" || raw === "paid") return raw;
+  if (raw !== "none") { /* migrate any legacy unpaid state to locked */
+    localStorage.setItem("darkai_plan", "none");
+    localStorage.removeItem("darkai_owner_preview");
+  }
+  return "none";
+}
 const isPaid = () => plan() === "paid";
+const isDemo = () => plan() === "demo";
+const isOwnerPreview = () => isPaid() && localStorage.getItem("darkai_owner_preview") === "1";
 function demoState() {
-  const today = new Date().toISOString().slice(0, 10);
   let s = {};
   try { s = JSON.parse(localStorage.getItem("darkai_demo") || "{}"); } catch (e) { s = {}; }
-  if (s.date !== today) s = { date: today, count: 0 };
-  return s;
+  return {
+    activatedAt: Number(s.activatedAt) || 0,
+    expiresAt: Number(s.expiresAt) || 0,
+    count: Number(s.count) || 0
+  };
 }
-const demoLeft = () => Math.max(0, DEMO_DAILY_LIMIT - demoState().count);
-function useDemo() {
+const demoExpired = () => { const s = demoState(); return !s.expiresAt || Date.now() >= s.expiresAt; };
+const demoExhausted = () => demoState().count >= DEMO_TOTAL_LIMIT;
+const demoActive = () => isDemo() && !demoExpired() && !demoExhausted();
+const demoLeft = () => Math.max(0, DEMO_TOTAL_LIMIT - demoState().count);
+function demoTimeLeftText() {
+  const ms = demoState().expiresAt - Date.now();
+  if (ms <= 0) return "expired";
+  const mins = Math.ceil(ms / 60000);
+  if (mins < 60) return mins + " min left";
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return h + "h" + (m ? " " + m + "m" : "") + " left";
+}
+function consumeDemoUse() {
+  if (isPaid()) return true;
+  if (!demoActive()) return false;
   const s = demoState(); s.count += 1;
   localStorage.setItem("darkai_demo", JSON.stringify(s));
+  refreshPlanUI();
+  return true;
+}
+const PAYPAL_LINE = "Pay via PayPal to gsavla1234@gmail.com, then email receipt/screenshot + transaction ID to gsavla6@gmail.com for manual activation after payment verification.";
+function lockedAccessMsg(feature) {
+  if (isDemo() && demoExpired()) return "🔒 " + feature + " locked — your Demo ($10, 1 day only, no refund) has expired. " +
+    "Pay $10 for a new 1-day Demo or $100/month for full Paid access. " + PAYPAL_LINE;
+  if (isDemo() && demoExhausted()) return "🔒 " + feature + " locked — Demo limit reached (" + DEMO_TOTAL_LIMIT +
+    " total chats/tool uses in 1 day, no refund). Upgrade to Paid ($100/month) for full access. " + PAYPAL_LINE;
+  return "🔒 " + feature + " locked — everything in DARK AI is paid. Pay $10 for Demo access " +
+    "(1 day only, " + DEMO_TOTAL_LIMIT + " total chats/tool uses, no refund) or $100/month for full Paid access. " + PAYPAL_LINE;
 }
 function lockMsg(feature) {
-  return "🔒 " + feature + " is a Paid feature ($100/month). Free is demo-only: " +
-    DEMO_DAILY_LIMIT + " offline chats/day + watermarked website preview. " +
-    "Activate paid access below or request access by email.";
+  if (demoActive()) return "🔒 " + feature + " is a Paid feature ($100/month). Your Demo ($10, 1 day only, no refund) " +
+    "is use-in-app only: offline demo brain + watermarked previews, NO full file downloads/exports " +
+    "(website, n8n, mobile, QA, plan, chat, templates), live models, voice or file attach. Download links are sent after payment verification. " +
+    "Upgrade to Paid for full access. " + PAYPAL_LINE;
+  return lockedAccessMsg(feature);
 }
-function requirePaid(feature, statusEl) {
-  if (isPaid()) return true;
+function showLock(feature, statusEl) {
   const m = lockMsg(feature);
   if (statusEl) statusEl.textContent = m;
   addMsg("assistant", m);
-  document.getElementById("pricing").scrollIntoView({ behavior: "smooth" });
+  const pricing = document.getElementById("pricing");
+  if (pricing) pricing.scrollIntoView({ behavior: "smooth" });
   return false;
 }
+function requirePaid(feature, statusEl) {
+  if (isPaid()) return true;
+  return showLock(feature, statusEl);
+}
+/* Chat/tool use: Paid unlimited in this UI; Demo counts 1 of 50; none/expired/exhausted locked. */
+function gateToolUse(feature, statusEl) {
+  if (isPaid()) return true;
+  if (demoActive()) return consumeDemoUse();
+  return showLock(feature, statusEl);
+}
 function refreshPlanUI() {
-  const paid = isPaid();
-  $("planBanner").textContent = paid
-    ? "💎 Paid access active (demo gate) — all tools unlocked in this browser."
-    : "Free demo: " + demoLeft() + " of " + DEMO_DAILY_LIMIT +
-      " offline chats left today. Exports, live models, voice and downloads are Paid.";
-  $("demoRemaining").textContent = paid ? "Paid: unlimited in this MVP UI."
-    : demoLeft() + " free demo message(s) left today (resets tomorrow).";
-  if ($("planBadge")) $("planBadge").textContent = paid ? "💎 Paid" : "Free demo";
+  const p = plan(), paid = p === "paid", demo = p === "demo";
+  const banner = $("planBanner"), badge = $("planBadge"), remaining = $("demoRemaining");
+  if (document.body) document.body.dataset.plan = paid ? "paid" : (demoActive() ? "demo" : "none");
+  if (banner) banner.dataset.plan = paid ? "paid" : (demoActive() ? "demo" : "none");
+  if (paid) {
+    banner.textContent = isOwnerPreview()
+      ? "👑 Owner preview active — Paid UI unlocked in this browser (front-end gate only, not customer activation)."
+      : "💎 Paid access active ($100/month) — all tools unlocked in this browser. Front-end gate only until the Phase 2 license server enforces entitlements.";
+    remaining.textContent = isOwnerPreview() ? "Owner preview: Paid UI, front-end gate only." : "Paid: unlimited in this MVP UI.";
+    if (badge) badge.textContent = isOwnerPreview() ? "👑 Owner preview" : "💎 Paid $100/month";
+  } else if (demoActive()) {
+    banner.textContent = "🎟️ Demo active ($10, 1 day only, no refund): " + demoLeft() + " of " + DEMO_TOTAL_LIMIT +
+      " chats/tool uses left · " + demoTimeLeftText() + ". Watermarked previews only; downloads, live models, voice and files are Paid ($100/month).";
+    remaining.textContent = demoLeft() + " Demo use(s) left · " + demoTimeLeftText() + " (1 day only, no refund).";
+    if (badge) badge.textContent = "🎟️ Demo · " + demoTimeLeftText();
+  } else if (demo) {
+    banner.textContent = lockedAccessMsg("DARK AI");
+    remaining.textContent = demoExpired() ? "Demo expired (1 day only, no refund). Upgrade to Paid ($100/month)."
+      : "Demo uses exhausted (" + DEMO_TOTAL_LIMIT + " total, no refund). Upgrade to Paid ($100/month).";
+    if (badge) badge.textContent = "🔒 Demo ended";
+  } else {
+    banner.textContent = "🔒 Locked — everything is paid. Pay $10 for Demo access (1 day only, " + DEMO_TOTAL_LIMIT +
+      " uses, no refund) or $100/month for full Paid access. " + PAYPAL_LINE;
+    remaining.textContent = "No active plan. Chat and tools unlock after payment + manual activation.";
+    if (badge) badge.textContent = "🔒 Locked — pay to use";
+  }
   document.querySelectorAll("[data-paid]").forEach((el) => {
     el.classList.toggle("locked", !paid);
     el.setAttribute("aria-disabled", String(!paid));
   });
+  /* Refresh previews to match the current entitlement (no use counted). */
+  if (typeof buildSite === "function" && $("sitePreview")) buildSite();
+  if (typeof buildAgent === "function" && $("agentPreview")) buildAgent();
+  if (typeof buildApp === "function" && $("mobilePreview")) buildApp();
+  if (typeof buildReport === "function" && $("reportPreview") && (!demoActive() && !paid || lastReport)) buildReport();
+  if (typeof showTemplate === "function" && $("templatePreview")) showTemplate();
 }
 
 /* ---------- helpers ---------- */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function download(name, text, type) {
+  /* Downloads only after Paid payment/activation — Demo is in-app preview only. */
+  if (!isPaid()) { showLock("Downloads", $("chatStatus")); return false; }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type: type || "text/plain" }));
   a.download = name; a.click();
@@ -227,7 +306,7 @@ function addArtifact(title, bodyText, opts) {
   if (opts.downloadName) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "btn primary";
-    b.textContent = isPaid() ? "⬇ Download " + opts.downloadName : "🔒 Download (Paid)";
+    b.textContent = isPaid() ? "⬇ Download " + opts.downloadName : "🔒 Download (Paid $100/month)";
     b.addEventListener("click", () => {
       if (!requirePaid("Artifact download", $("chatStatus"))) return;
       download(opts.downloadName, opts.content || bodyText, opts.type || "text/plain");
@@ -240,11 +319,11 @@ function addArtifact(title, bodyText, opts) {
 }
 const memoryNotes = () => { try { return JSON.parse(localStorage.getItem("darkai_memory") || "[]"); } catch (e) { return []; } };
 
-/* ---------- offline brain (short demo answers on Free) ---------- */
+/* ---------- offline brain (Demo: limited local model; Paid: live BYOK) ---------- */
 function offlineReply(qRaw) {
   const q = qRaw.toLowerCase();
   const paid = isPaid();
-  const tail = paid ? "" : "\n\n(Free demo answer — Paid unlocks live models + full tools.)";
+  const tail = paid ? "" : "\n\n(Demo answer — $10 / 1 day only / no refund. Paid $100/month unlocks live models + full tools.)";
   if (/selenium/.test(q)) return "Selenium login test sketch (Java):\n" +
     "driver.get(url); new WebDriverWait(driver, Duration.ofSeconds(10))\n" +
     "  .until(ExpectedConditions.visibilityOfElementLocated(By.id(\"email\"))).sendKeys(email);\n" +
@@ -255,24 +334,25 @@ function offlineReply(qRaw) {
   if (/katalon|xray|jira/.test(q)) return "Katalon/Xray note: with only Jira email + API token (no Xray client ID/secret), " +
     "you can use Jira REST issue links, but populating Xray's Test Plan/Test Execution tables normally needs Xray's own API auth. " +
     "In Groovy, call Jira REST with Basic auth (email:token, Base64) and verify the link with a GET before reporting success." + tail;
-  if (/price|pricing|cost|paid|free/.test(q)) return "Free = very limited demo: " + DEMO_DAILY_LIMIT +
-    " offline chats/day, watermarked website preview, catalog viewing. Paid ($100/month, approval-based) = full tools: " +
-    "live BYOK models, downloads/exports, n8n JSON, app starters, QA reports, voice, all templates." + tail;
+  if (/price|pricing|cost|paid|demo|refund|paypal|cancel/.test(q)) return "Everything is paid. Demo = $10 one-time, 1 day only (24 hours), " +
+    DEMO_TOTAL_LIMIT + " total chats/tool uses, offline demo brain, watermarked website preview, 5 memory notes, 1 template, no downloads/exports — NO REFUND. " +
+    "Paid = $100/month premium, all tools/exports/live models; cancel anytime, no refund for the current period unless required by law/payment provider. " +
+    PAYPAL_LINE + tail;
   if (/website|build.*site|landing/.test(q)) return "Use Website Builder below: name, type, tagline, theme, sections → live preview. " +
-    (paid ? "Paid: download the HTML file." : "Free preview carries a watermark; HTML download is Paid.") + tail;
+    (paid ? "Paid: download the HTML file." : "Demo preview carries a watermark; HTML download is Paid.") + tail;
   if (/agent|n8n|automation/.test(q)) return "Agent Hub below generates an n8n workflow (trigger → action → destination). " +
-    (paid ? "Download the JSON and import it in n8n." : "JSON export is Paid; Free shows the plan/checklist.") + tail;
+    (paid ? "Download the JSON and import it in n8n." : "JSON export is Paid; Demo shows the plan/checklist preview.") + tail;
   if (/app|android|ios|mobile|flutter|react native/.test(q)) return "Mobile generator below creates a React Native or Flutter starter + build checklist. " +
-    (paid ? "Download it and run it locally." : "Starter download is Paid.") + tail;
+    (paid ? "Download it and run it locally." : "Demo shows a preview; starter download is Paid.") + tail;
   if (/test|qa|stability|bug/.test(q)) return "Website Testing below scores 10 checks and builds a QA report. " +
     "It does not remotely scan (browser CORS) — it structures checks you/automation run." + tail;
-  if (/model|gpt|claude|gemini|llama/.test(q)) return "Catalog has " + MODELS.length + " models. Free highlights: GPT-4o-mini, Gemini, LLaMA (demo/BYOK). " +
+  if (/model|gpt|claude|gemini|llama/.test(q)) return "Catalog has " + MODELS.length + " models. Demo models / Included in Demo: GPT-4o-mini, Gemini, LLaMA (offline demo brain in Demo). " +
     "Live model chat is Paid + your own provider key in this MVP." + tail;
   if (/plan|launch|business|earn|money/.test(q)) return "Quick plan: 1) One clear offer + audience. 2) Landing page (Builder below). " +
     "3) One traffic channel, daily. 4) Capture leads (access form pattern). 5) Measure signups → sales weekly; cut what doesn't convert." + tail;
-  if (/hello|hi\b|hey/.test(q)) return "Hello! I'm the DARK AI offline demo. Ask about planning, Selenium/Katalon, websites, agents, apps, models or pricing." + tail;
-  if (/access|join|sign ?up/.test(q)) return "Request access in the form below — it opens a prefilled email to gsavla6@gmail.com. Paid access is approval-based." + tail;
-  return "Offline demo (limited): I can help with planning, code snippets (Selenium/Katalon/Xray), website/app/agent guidance, models and pricing. " +
+  if (/hello|hi\b|hey/.test(q)) return "Hello! I'm the DARK AI Demo brain ($10, 1 day only, no refund). Ask about planning, Selenium/Katalon, websites, agents, apps, models or pricing." + tail;
+  if (/access|join|sign ?up/.test(q)) return "Request access in the form below, or pay first: " + PAYPAL_LINE + " Activation is manual after payment verification (not instant) until Phase 2 checkout/license server." + tail;
+  return "Demo brain (limited local model): I can help with planning, code snippets (Selenium/Katalon/Xray), website/app/agent guidance, models and pricing. " +
     "For full answers, Paid unlocks live models via your own key." + tail;
 }
 
@@ -307,7 +387,7 @@ async function handleIntent(text) {
   let m;
   if ((m = text.match(/remember that\s+(.+)/i))) {
     const notes = memoryNotes();
-    if (!isPaid() && notes.length >= 1) { await addAssistantAnimated(lockMsg("More memory notes")); return true; }
+    if (!isPaid() && notes.length >= DEMO_MEMORY_LIMIT) { await addAssistantAnimated(lockMsg("More memory notes (Demo limit: " + DEMO_MEMORY_LIMIT + ")")); return true; }
     notes.push(m[1].trim()); localStorage.setItem("darkai_memory", JSON.stringify(notes));
     await addAssistantAnimated("Saved to local memory: “" + m[1].trim() + "” (" + notes.length + " note(s), this browser only).");
     return true;
@@ -323,9 +403,9 @@ async function handleIntent(text) {
     if (nameMatch && nameMatch[1].length < 40 && !/my shop/i.test(text)) $("siteName").value = nameMatch[1];
     if (/shop|store|deals/.test(q)) { $("siteType").value = "Shop / deals"; }
     const html = buildSite();
-    await addAssistantAnimated("Built a website preview in-chat" + (isPaid() ? "." : " (Free: watermarked, download is Paid)."));
+    await addAssistantAnimated("Built a website preview in-chat" + (isPaid() ? "." : " (Demo: watermarked preview, download is Paid)."));
     addArtifact("🌐 Website preview — " + $("siteName").value,
-      isPaid() ? "Preview below. Download gives a single-file HTML site." : "Free preview with watermark. Paid removes it + unlocks download.",
+      isPaid() ? "Preview below. Download gives a single-file HTML site." : "Demo preview with watermark. Paid removes it + unlocks download.",
       { htmlPreview: html, downloadName: "index.html", content: html, type: "text/html" });
     return true;
   }
@@ -333,7 +413,7 @@ async function handleIntent(text) {
     const json = buildAgent();
     await addAssistantAnimated("Created an n8n agent workflow" + (isPaid() ? "." : " preview (JSON export is Paid)."));
     addArtifact("🤖 n8n agent — " + $("agentName").value,
-      isPaid() ? json : "🔒 Paid: full JSON. Free: trigger → action → destination plan in Agent Hub panel.",
+      isPaid() ? json : "🔒 Paid: full JSON. Demo preview: trigger → action → destination plan in Agent Hub panel.",
       { downloadName: "dark-ai-agent.json", content: json, type: "application/json" });
     return true;
   }
@@ -348,7 +428,7 @@ async function handleIntent(text) {
   if (/qa report|stability report|test.*website|website.*test/.test(q)) {
     const report = buildReport();
     await addAssistantAnimated("Made a QA checklist report (no remote scan — browser CORS).");
-    addArtifact("🧪 QA report", isPaid() ? report : "🔒 Paid: full report. Free: score in Testing panel.",
+    addArtifact("🧪 QA report", isPaid() ? report : "🔒 Paid: full report. Demo preview: score in Testing panel.",
       { downloadName: "dark-ai-qa-report.md", content: report, type: "text/markdown" });
     return true;
   }
@@ -384,7 +464,7 @@ async function handleIntent(text) {
   }
   if (attachedText && /summar|file|document|attached/.test(q)) {
     await addAssistantAnimated(localFileSummary() +
-      (isPaid() ? "\nTick BYOK to ask your model about the full file." : "\n(Free local summary; Paid + BYOK can analyse the full file.)"));
+      (isPaid() ? "\nTick BYOK to ask your model about the full file." : "\n(Demo local summary; Paid + BYOK can analyse the full file.)"));
     return true;
   }
   return false;
@@ -395,14 +475,10 @@ $("chatForm").addEventListener("submit", async (e) => {
   if (!text) return;
   const wantByok = $("useByok").checked;
   if (wantByok && !requirePaid("Live model chat (BYOK)", $("chatStatus"))) return;
-  if (!isPaid() && demoLeft() <= 0) {
-    $("chatStatus").textContent = lockMsg("More chat today");
-    addMsg("assistant", "Free demo limit reached (" + DEMO_DAILY_LIMIT + "/day). It resets tomorrow — or activate Paid for full access.");
-    return;
-  }
+  if (!isPaid() && !demoActive()) { showLock("Chat", $("chatStatus")); return; }
   $("chatInput").value = "";
   addMsg("user", text);
-  if (!isPaid()) { useDemo(); refreshPlanUI(); }
+  if (!isPaid()) consumeDemoUse(); /* 1 of 50 Demo uses */
   if (await handleIntent(text)) return;
   if (wantByok) {
     $("chatStatus").textContent = "Asking your model…";
@@ -414,7 +490,7 @@ $("chatForm").addEventListener("submit", async (e) => {
       await addAssistantAnimated(await byokReply(msgs));
       $("chatStatus").textContent = "";
     } catch (err) {
-      addMsg("assistant", "BYOK error: " + err.message + "\nCheck base URL/model/key, provider CORS, and quota. Untick BYOK for offline demo.");
+      addMsg("assistant", "BYOK error: " + err.message + "\nCheck base URL/model/key, provider CORS, and quota. Untick BYOK for the Demo brain.");
       $("chatStatus").textContent = "BYOK failed — see reply.";
     }
   } else {
@@ -445,22 +521,31 @@ $("micBtn").addEventListener("click", () => {
   r.start(); $("chatStatus").textContent = "Listening…";
 });
 
-/* templates: 1 free sample, rest paid */
+/* templates: Demo 1 template, Paid all, none locked */
 TEMPLATES.forEach(([name], i) => {
   const o = document.createElement("option"); o.value = String(i); o.textContent = name;
   $("templatePicker").appendChild(o);
 });
-const showTemplate = () => { $("templatePreview").textContent = TEMPLATES[Number($("templatePicker").value)][1]; };
+const showTemplate = () => {
+  const i = Number($("templatePicker").value);
+  $("templatePreview").textContent = isPaid() || (demoActive() && i === 0)
+    ? TEMPLATES[i][1]
+    : (demoActive() ? lockMsg("This template") : lockedAccessMsg("Templates"));
+};
 $("templatePicker").addEventListener("change", showTemplate); showTemplate();
 function templateAllowed() {
-  return Number($("templatePicker").value) === 0 || requirePaid("Developer Mind templates", $("chatStatus"));
+  if (isPaid()) return true;
+  if (demoActive() && Number($("templatePicker").value) === 0) return true;
+  return requirePaid("Developer Mind templates", $("chatStatus"));
 }
 $("templateInsertBtn").addEventListener("click", () => {
   if (!templateAllowed()) return;
   $("chatInput").value = TEMPLATES[Number($("templatePicker").value)][1]; $("chatInput").focus();
 });
 $("templateCopyBtn").addEventListener("click", () => {
-  if (!templateAllowed()) return;
+  /* Copying a template out of the app is an export: Paid only.
+     Demo may insert its 1 template into chat (in-app use only). */
+  if (!requirePaid("Template copy/export", $("chatStatus"))) return;
   copyText(TEMPLATES[Number($("templatePicker").value)][1], $("chatStatus"), "Template copied.");
 });
 
@@ -470,11 +555,11 @@ function renderModels(filter) {
   const list = MODELS.filter((m) => m.join(" ").toLowerCase().includes(f));
   $("modelCount").textContent = list.length + " of " + MODELS.length + " models";
   $("modelGrid").innerHTML = "";
-  list.forEach(([provider, name, id, free, strength]) => {
+  list.forEach(([provider, name, id, demo, strength]) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "model";
     b.innerHTML = '<span class="provider">' + esc(provider) + "</span><strong>" + esc(name) + "</strong>" +
-      (free ? '<span class="badge free">Free tier highlight</span>' : '<span class="badge">Paid / your key</span>') +
+      (demo ? '<span class="badge demo">Included in Demo</span>' : '<span class="badge">Paid / your key</span>') +
       '<span class="strength">' + esc(strength) + "<br><code>" + esc(id) + "</code></span>";
     b.addEventListener("click", () => {
       if (!requirePaid("Live model selection", $("settingsStatus"))) return;
@@ -523,12 +608,17 @@ const THEMES = {
   gold: ["#171106", "#fbbf24", "#fff7e0"], light: ["#ffffff", "#7c3aed", "#141414"]
 };
 function buildSite() {
+  if (!isPaid() && !demoActive()) {
+    lastSiteHtml = "";
+    $("sitePreview").srcdoc = "<!DOCTYPE html><html><body style='font-family:system-ui;background:#0b1020;color:#e8ecf8;padding:2rem;text-align:center'><h2>🔒 Website Builder locked</h2><p>Pay $10 for Demo access (1 day only, no refund) for a watermarked preview, or $100/month Paid for downloads.</p></body></html>";
+    return lastSiteHtml;
+  }
   const name = $("siteName").value.trim() || "My Project";
   const type = $("siteType").value, tag = $("siteTagline").value.trim();
   const [bg, accent, fg] = THEMES[$("siteTheme").value] || THEMES.cyan;
   const sections = [...document.querySelectorAll('input[name="siteSection"]:checked')].map((c) => c.value);
   const watermark = isPaid() ? "" :
-    '<div style="position:fixed;bottom:12px;right:12px;background:#000a;color:#fff;padding:6px 12px;border-radius:999px;font:14px sans-serif">Made with DARK AI Free</div>';
+    '<div style="position:fixed;bottom:12px;right:12px;background:#000a;color:#fff;padding:6px 12px;border-radius:999px;font:14px sans-serif">Made with DARK AI Demo — preview only</div>';
   lastSiteHtml = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">" +
     "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>" + esc(name) + "</title>" +
     "<style>body{margin:0;font-family:system-ui,sans-serif;background:" + bg + ";color:" + fg + "}" +
@@ -543,7 +633,7 @@ function buildSite() {
   $("sitePreview").srcdoc = lastSiteHtml;
   return lastSiteHtml;
 }
-$("siteForm").addEventListener("submit", (e) => { e.preventDefault(); buildSite(); });
+$("siteForm").addEventListener("submit", (e) => { e.preventDefault(); if (!gateToolUse("Website Builder preview", $("chatStatus"))) return; buildSite(); });
 $("downloadSiteBtn").addEventListener("click", () => {
   if (!requirePaid("Website HTML download / publishing", $("chatStatus"))) return;
   download("index.html", buildSite(), "text/html");
@@ -552,6 +642,12 @@ buildSite();
 
 /* ---------- agent hub ---------- */
 function buildAgent() {
+  if (!isPaid() && !demoActive()) {
+    lastAgentJson = "";
+    $("agentPreview").textContent = lockedAccessMsg("Agent Hub");
+    $("agentSteps").innerHTML = "";
+    return lastAgentJson;
+  }
   const name = $("agentName").value.trim() || "DARK AI Agent";
   const trigger = $("agentTrigger").value, action = $("agentAction").value;
   const dest = $("agentDest").value.trim();
@@ -570,13 +666,13 @@ function buildAgent() {
     settings: { executionOrder: "v1" } };
   lastAgentJson = JSON.stringify(wf, null, 2);
   $("agentPreview").textContent = isPaid() ? lastAgentJson
-    : "🔒 Paid: full n8n JSON export.\nFree preview: " + name + " · trigger=" + trigger + " · action=" + action + " · destination=" + (dest || "(set destination)");
+    : "🔒 Paid: full n8n JSON export.\nDemo preview: " + name + " · trigger=" + trigger + " · action=" + action + " · destination=" + (dest || "(set destination)");
   $("agentSteps").innerHTML = "<h3>Setup checklist</h3><ol><li>Open n8n → Workflows → Import from file (Paid download).</li>" +
     "<li>Add your own credentials in n8n — never paste secrets into this page.</li>" +
     "<li>Test with sample data, check executions, then activate.</li></ol>";
   return lastAgentJson;
 }
-$("agentForm").addEventListener("submit", (e) => { e.preventDefault(); buildAgent(); });
+$("agentForm").addEventListener("submit", (e) => { e.preventDefault(); if (!gateToolUse("Agent Hub preview", $("chatStatus"))) return; buildAgent(); });
 $("downloadAgentBtn").addEventListener("click", () => {
   if (!requirePaid("n8n agent JSON export", $("chatStatus"))) return;
   download("dark-ai-agent.json", buildAgent(), "application/json");
@@ -585,6 +681,12 @@ buildAgent();
 
 /* ---------- mobile generator ---------- */
 function buildApp() {
+  if (!isPaid() && !demoActive()) {
+    lastAppCode = "";
+    $("mobilePreview").textContent = lockedAccessMsg("Mobile App Generator");
+    $("mobileSteps").innerHTML = "";
+    return lastAppCode;
+  }
   const raw = $("appName").value.trim() || "DarkAIApp";
   const safe = raw.replace(/[^A-Za-z0-9]/g, "") || "DarkAIApp";
   const feature = $("appFeature").value.trim() || "AI chat";
@@ -606,13 +708,13 @@ function buildApp() {
       "  title:{color:'#22d3ee',fontSize:32,fontWeight:'800'},\n  body:{color:'#e8ecf8',marginTop:12,textAlign:'center'}\n});\n";
   }
   $("mobilePreview").textContent = isPaid() ? lastAppCode
-    : "🔒 Paid: full starter download.\nFree preview: " + raw + " · " + $("appPlatform").value + " · " + feature;
+    : "🔒 Paid: full starter download.\nDemo preview: " + raw + " · " + $("appPlatform").value + " · " + feature;
   $("mobileSteps").innerHTML = "<h3>Build checklist</h3><ol><li>Create project (Expo / flutter create).</li>" +
     "<li>Replace the entry file with the Paid download.</li><li>Add navigation, API layer (keys on your server, not in app), icons/splash.</li>" +
     "<li>Test on a real device, then store builds (EAS / flutter build).</li></ol>";
   return lastAppCode;
 }
-$("mobileForm").addEventListener("submit", (e) => { e.preventDefault(); buildApp(); });
+$("mobileForm").addEventListener("submit", (e) => { e.preventDefault(); if (!gateToolUse("Mobile starter preview", $("chatStatus"))) return; buildApp(); });
 $("downloadAppBtn").addEventListener("click", () => {
   if (!requirePaid("Mobile app starter download", $("chatStatus"))) return;
   download(lastAppFile, buildApp(), "text/plain");
@@ -626,6 +728,12 @@ TEST_CHECKS.forEach((label, i) => {
   $("testChecks").appendChild(l);
 });
 function buildReport() {
+  if (!isPaid() && !demoActive()) {
+    lastReport = "";
+    $("testScore").textContent = lockedAccessMsg("Website Testing");
+    $("reportPreview").textContent = lockedAccessMsg("QA report");
+    return lastReport;
+  }
   const url = $("testUrl").value.trim() || "(no URL given)";
   const boxes = [...document.querySelectorAll('input[name="testCheck"]')];
   const passed = boxes.filter((b) => b.checked);
@@ -639,37 +747,81 @@ function buildReport() {
     "verify each item manually or with your automation (Selenium/Katalon/Lighthouse).\n";
   $("testScore").textContent = "Score: " + score + "% (" + passed.length + "/" + boxes.length + ")";
   $("reportPreview").textContent = isPaid() ? lastReport
-    : "🔒 Paid: full QA report download.\nFree preview: score " + score + "% for " + url;
+    : "🔒 Paid: full QA report download.\nDemo preview: score " + score + "% for " + url;
   return lastReport;
 }
-$("testForm").addEventListener("submit", (e) => { e.preventDefault(); buildReport(); });
+$("testForm").addEventListener("submit", (e) => { e.preventDefault(); if (!gateToolUse("QA report preview", $("testScore"))) return; buildReport(); });
 $("downloadReportBtn").addEventListener("click", () => {
   if (!requirePaid("QA report download", $("testScore"))) return;
   download("dark-ai-qa-report.md", buildReport(), "text/markdown");
 });
 
-/* ---------- paid activation (demo gate) ---------- */
+/* ---------- activation: owner preview (hash) / Phase 2 license server ---------- */
+async function validateWithLicenseServer(code) {
+  /* Phase 2 contract: POST /license/validate { code } ->
+     { plan: "demo"|"paid", expiresAt: "<ISO date>" }.
+     The server, not this page, is the source of truth for entitlement/expiry. */
+  const res = await fetch(LICENSE_VALIDATE_URL, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code })
+  });
+  if (!res.ok) throw new Error("License server rejected the code (" + res.status + ").");
+  const data = await res.json();
+  if (data.plan !== "demo" && data.plan !== "paid") throw new Error("License server returned no valid plan.");
+  return data;
+}
 $("activateForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const code = $("accessCode").value.trim();
-  if ((await sha256Hex(code)) === DEMO_PAID_CODE_SHA256) {
+  if (!code) { $("activateStatus").textContent = "Enter the access code from your activation email."; return; }
+  if ((await sha256Hex(code)) === OWNER_PREVIEW_CODE_SHA256) {
     localStorage.setItem("darkai_plan", "paid");
-    $("activateStatus").textContent = "Paid demo access activated in this browser. (Front-end gate only — not secure payment enforcement.)";
+    localStorage.setItem("darkai_owner_preview", "1");
+    $("activateStatus").textContent = "👑 Owner preview activated (Paid UI, front-end gate only — not customer Demo/Paid activation).";
+  } else if (LICENSE_VALIDATE_URL) {
+    try {
+      const data = await validateWithLicenseServer(code);
+      const now = Date.now();
+      const expiry = Date.parse(data.expiresAt || data.expiry || "") ||
+        (data.plan === "demo" ? now + DEMO_DURATION_MS : 0);
+      localStorage.setItem("darkai_plan", data.plan);
+      localStorage.removeItem("darkai_owner_preview");
+      if (data.plan === "demo") {
+        localStorage.setItem("darkai_demo", JSON.stringify(
+          { activatedAt: now, expiresAt: Math.min(expiry, now + DEMO_DURATION_MS), count: 0 }));
+        $("activateStatus").textContent = "🎟️ Demo activated: $10, 1 day only (24 hours), " + DEMO_TOTAL_LIMIT +
+          " total uses, no refund. Remaining time is shown above.";
+      } else {
+        $("activateStatus").textContent = "💎 Paid activated ($100/month). Cancel anytime; no refund for the current period unless required by law/payment provider.";
+      }
+    } catch (err) {
+      $("activateStatus").textContent = err.message + " Check the code, or email gsavla6@gmail.com with your PayPal transaction ID.";
+    }
   } else {
-    $("activateStatus").textContent = "Code not recognised. Request paid access by email below; approved users receive activation instructions.";
+    /* Static MVP: no universal customer code exists and none is granted here.
+       Demo/Paid customers activate after payment verification + email approval;
+       Phase 2 validates their code via POST /license/validate. */
+    $("activateStatus").textContent = "This static page cannot validate customer codes yet — activation is manual after payment verification (not instant). " +
+      PAYPAL_LINE + " Include in the PayPal note: your email, plan (Demo $10 / 1 day / no refund, or Paid $100/month), and your DARK AI username/email for activation. " +
+      "In Phase 2 this field will validate via POST /license/validate (plan demo/paid + expiry).";
   }
-  refreshPlanUI(); buildSite(); buildAgent(); buildApp();
+  refreshPlanUI();
 });
 $("deactivateBtn").addEventListener("click", () => {
-  localStorage.setItem("darkai_plan", "free");
-  $("activateStatus").textContent = "Back to Free demo.";
-  refreshPlanUI(); buildSite(); buildAgent(); buildApp();
+  localStorage.setItem("darkai_plan", "none");
+  localStorage.removeItem("darkai_owner_preview");
+  localStorage.removeItem("darkai_demo");
+  $("activateStatus").textContent = "Deactivated. Chat/tools locked — pay $10 for Demo (1 day only, no refund) or $100/month Paid. " + PAYPAL_LINE;
+  refreshPlanUI();
 });
 
 /* ---------- access request ---------- */
 function accessText() {
   return "Name: " + $("accessName").value.trim() + "\nTier: " + $("accessTier").value +
-    "\nUse case: " + $("accessUse").value.trim();
+    "\nUse case: " + $("accessUse").value.trim() +
+    "\n\nPayment: Pay via PayPal to gsavla1234@gmail.com. PayPal note must include: my email, plan " +
+    "(Demo $10 / 1 day only / no refund, or Paid $100/month), and my DARK AI username/email for activation. " +
+    "Then I will email receipt/screenshot + transaction ID to gsavla6@gmail.com for manual activation after payment verification (not instant).";
 }
 $("accessForm").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -681,10 +833,14 @@ $("accessForm").addEventListener("submit", (e) => {
 $("copyAccessBtn").addEventListener("click", () =>
   copyText("Subject: DARK AI Access Request\n\n" + accessText(), $("accessStatus"), "Request copied — paste it into an email to gsavla6@gmail.com."));
 
+const copyPaypalBtn = $("copyPaypalBtn");
+if (copyPaypalBtn) copyPaypalBtn.addEventListener("click", () =>
+  copyText("gsavla1234@gmail.com", $("paypalStatus"), "PayPal email copied: gsavla1234@gmail.com"));
+
 /* init */
 MODELS.forEach((m) => {
   const o = document.createElement("option"); o.value = m[2];
-  o.textContent = m[1] + (m[3] ? " (Free highlight)" : " (Paid/key)");
+  o.textContent = m[1] + (m[3] ? " (Demo model)" : " (Paid/key)");
   $("quickModel").appendChild(o);
 });
 $("quickModel").value = $("modelId").value;
@@ -695,6 +851,7 @@ $("quickModel").addEventListener("change", (e) => {
 document.querySelectorAll(".chip").forEach((c) =>
   c.addEventListener("click", () => { $("chatInput").value = c.dataset.prompt; $("chatForm").requestSubmit(); }));
 $("newChatBtn").addEventListener("click", () => {
+  if (!isPaid() && !demoActive()) { showLock("Chat", $("chatStatus")); return; }
   currentChatId = null; history = []; $("chatLog").innerHTML = "";
   addMsg("assistant", "New chat started. What shall we build?");
 });
@@ -713,5 +870,13 @@ $("fileInput").addEventListener("change", async (e) => {
   $("fileChip").textContent = "📎 " + f.name + " attached locally (" + attachedText.length + " chars, never uploaded). Ask: summarise this file.";
 });
 renderHistory();
-addMsg("assistant", "⬛ DARK AI demo ready. Free: " + DEMO_DAILY_LIMIT + " offline chats/day. Paid ($100/month) unlocks live models + all tools. Ask me about pricing, Selenium, websites, agents or apps.");
+addMsg("assistant", isPaid()
+  ? (isOwnerPreview() ? "👑 Owner preview ready (Paid UI, front-end gate only). All tools unlocked in this browser."
+                      : "💎 DARK AI Paid ready ($100/month). Live models + all tools unlocked. What shall we build?")
+  : demoActive()
+    ? "🎟️ DARK AI Demo ready ($10, 1 day only, no refund): " + demoLeft() + " of " + DEMO_TOTAL_LIMIT +
+      " uses left, " + demoTimeLeftText() + ". Watermarked previews only; Paid ($100/month) unlocks downloads, live models, voice and files."
+    : "🔒 DARK AI is locked — everything is paid. Pay $10 for Demo access (1 day only, " + DEMO_TOTAL_LIMIT +
+      " total chats/tool uses, no refund) or $100/month for full Paid access. " + PAYPAL_LINE +
+      " Pricing, model catalog and access request below stay visible before activation.");
 refreshPlanUI();

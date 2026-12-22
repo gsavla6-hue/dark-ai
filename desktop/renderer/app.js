@@ -40,18 +40,63 @@ function addBubble(role, text, source, save = true) {
   }
   return d;
 }
+const PAYPAL_EMAIL = "gsavla1234@gmail.com";
+const SUPPORT_EMAIL = "gsavla6@gmail.com";
+const LOCK_TEXT = "Downloads are allowed only after payment — download links are sent after payment verification. " +
+  "Pay $10 for Demo access (1 day, 50 chats/tool uses, no refund) or $100/month for Premium. " +
+  "Pay via PayPal to " + PAYPAL_EMAIL + ", then email the receipt/screenshot + transaction ID to " +
+  SUPPORT_EMAIL + " for manual activation.";
+function plan() { return state ? state.plan : "none"; }
+function fmtLeft(ms) {
+  if (!ms || ms <= 0) return "0m";
+  const mins = Math.ceil(ms / 60000), h = Math.floor(mins / 60), m = mins % 60;
+  return h > 0 ? h + "h " + m + "m" : m + "m";
+}
+function fmtWhen(iso) { return iso ? new Date(iso).toLocaleString() : ""; }
+function showPanel(name) {
+  document.querySelectorAll(".nav").forEach(x => x.classList.toggle("active", x.dataset.panel === name));
+  document.querySelectorAll(".panel").forEach(x => x.classList.toggle("active", x.id === "panel-" + name));
+}
 function applyState(s) {
   state = s;
-  const paid = s.plan === "paid";
-  $("planBadge").textContent = paid ? "💎 Paid $100/month" + (s.previewPaid ? " (preview)" : "") : "Free demo";
-  $("planBadge").className = "badge" + (paid ? " paid" : " free");
-  $("demoInfo").textContent = paid ? "Paid active. Offline local model + cloud + tools unlocked."
-    : "Free: " + s.demoLeft + "/" + s.demoLimit + " demo chats left today. Paid $100/month unlocks the full AI.";
-  $("aiStatus").textContent = !paid ? "Offline demo brain (Free)"
-    : s.settings.routing === "cloud-first" ? "Cloud BYOK / Dark AI backend → offline fallback"
-    : "Local model ready check in Settings · offline-first";
+  const badge = $("planBadge");
+  if (s.plan === "paid") {
+    badge.textContent = "💎 Premium $100/month";
+    badge.className = "badge paid";
+    $("demoInfo").textContent = "Premium active" +
+      (s.licenseExpiresAt ? " until " + fmtWhen(s.licenseExpiresAt) : "") +
+      ". All tools, exports, local + cloud AI unlocked. Cancel anytime; no refund for the current period unless required by law/payment provider.";
+    $("aiStatus").textContent = s.settings.routing === "cloud-first"
+      ? "Cloud BYOK / Dark AI backend → offline fallback"
+      : "Local model ready check in Settings · offline-first";
+  } else if (s.plan === "demo") {
+    badge.textContent = "🎟 Demo $10 · " + s.demoRemaining + "/" + s.demoLimit + " left · " + fmtLeft(s.demoMsRemaining);
+    badge.className = "badge demo";
+    $("demoInfo").textContent = "Demo active: " + s.demoRemaining + "/" + s.demoLimit +
+      " chats/tool uses left · expires in " + fmtLeft(s.demoMsRemaining) +
+      (s.demoExpiresAt ? " (" + fmtWhen(s.demoExpiresAt) + ")" : "") +
+      " · 1 day only, preview only, no refund. Premium $100/month unlocks everything.";
+    $("aiStatus").textContent = "Demo preview · offline demo brain / limited local model only";
+  } else {
+    badge.textContent = "🔒 No access — Demo $10 / Premium $100/mo";
+    badge.className = "badge locked";
+    $("demoInfo").textContent = (s.demoExpired
+        ? "Your $10 Demo expired (valid 1 day only, no refund). "
+        : s.demoExhausted ? "Your $10 Demo uses are finished (50 total, no refund). "
+        : s.paidExpired ? "Your Premium period has ended. " : "") + LOCK_TEXT;
+    $("aiStatus").textContent = "Locked — pay for Demo or Premium access";
+  }
+  const lockHtml = s.plan === "paid" ? "" : s.plan === "demo"
+    ? "🎟 <strong>Demo preview</strong> — " + s.demoRemaining + "/" + s.demoLimit + " uses left, expires in " +
+      fmtLeft(s.demoMsRemaining) + " (1 day only, no refund). Watermarked previews only; full exports, workspace writes, commands, attach and voice are Premium ($100/month)."
+    : "🔒 <strong>Locked.</strong> " + LOCK_TEXT;
+  for (const id of ["chatLock", "toolsLock"]) {
+    $(id).innerHTML = lockHtml;
+    $(id).className = "lock-banner" + (lockHtml ? " show" : "") + (s.plan === "demo" ? " demo-note" : "");
+  }
   $("workspacePath").textContent = s.workspacePath || "No folder chosen";
-  $("memoryList").textContent = s.memory.length ? s.memory.map((m, i) => (i + 1) + ". " + m).join("\n") : "No memory notes yet.";
+  $("memoryList").textContent = (s.memory.length ? s.memory.map((m, i) => (i + 1) + ". " + m).join("\n") : "No memory notes yet.") +
+    (s.plan === "demo" ? "\nDemo memory: " + s.memory.length + "/" + s.demoMemoryLimit + " notes." : "");
   for (const k of ["backendUrl", "byokBaseUrl", "model", "ollamaUrl", "ollamaModel", "localLlmUrl", "localLlmModel", "routing"]) {
     if ($(k)) $(k).value = s.settings[k] || "";
   }
@@ -60,32 +105,31 @@ function applyState(s) {
     (s.hasBackendToken ? "Backend token saved. " : "") +
     (s.secretsEncrypted ? "Secrets encrypted by your OS keychain." : "⚠ OS encryption unavailable on this machine — saved keys are stored locally unencrypted.");
 }
-
-/* ---------- offline demo brain (free, rule-based, labelled) ---------- */
+/* ---------- offline demo brain (paid Demo preview, rule-based, labelled) ---------- */
 function demoBrain(q) {
   const s = q.toLowerCase();
-  if (/price|pricing|cost|paid|free/.test(s))
-    return "Free = very limited demo: 5 offline chats/day, previews only. Paid = $100/month premium: offline local-model AI (Ollama/LM Studio), cloud AI, desktop tools, workspace files, website/n8n/mobile/QA generation, MCP server bundle, memory and voice. Request access: gsavla6@gmail.com";
+  if (/price|pricing|cost|paid|demo|refund|paypal/.test(s))
+    return "Everything is paid. Demo = $10 one-time, valid 1 day only (24 hours), 50 total chats/tool uses, watermarked previews in the app only (no file downloads), 1 template, 5 memory notes, no refund. Download links are sent after payment verification. Premium = $100/month: offline local-model AI (Ollama/LM Studio), cloud AI, desktop tools, workspace files, website/n8n/mobile/QA generation, MCP server bundle, unlimited memory, file attach, voice and exports; cancel anytime, no refund for the current period unless required by law/payment provider. Pay via PayPal to " + PAYPAL_EMAIL + " (note: buyer email, plan, Dark AI username/email), then email receipt/screenshot + transaction ID to " + SUPPORT_EMAIL + " for manual activation.";
   if (/selenium/.test(s))
-    return "Java Selenium sketch:\nWebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));\nwait.until(ExpectedConditions.elementToBeClickable(By.id(\"login\"))).click();\nUse explicit waits, page objects, TestNG assertions — no Thread.sleep. Paid Developer mode writes full tests.";
+    return "Java Selenium sketch:\nWebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));\nwait.until(ExpectedConditions.elementToBeClickable(By.id(\"login\"))).click();\nUse explicit waits, page objects, TestNG assertions — no Thread.sleep. Premium Developer mode writes full tests.";
   if (/katalon|xray|jira/.test(s))
-    return "Katalon (Groovy) + Xray: create Test Execution via API, then map Tests under it with your Jira email + API token. Paid mode generates the full script for your project keys.";
+    return "Katalon (Groovy) + Xray: create Test Execution via API, then map Tests under it with your Jira email + API token. Premium generates the full script for your project keys.";
   if (/website|shop|business/.test(s))
-    return "I can generate a single-file website for your shop. Free shows a watermarked preview in the web demo; Paid desktop saves the real HTML into your workspace (Tools → Generate → Website HTML).";
+    return "I can generate a single-file website for your shop. The $10 Demo shows a watermarked preview (Tools → Generate → Website HTML, 1 template); Premium saves the real HTML into your workspace.";
   if (/n8n|agent|automation/.test(s))
-    return "Agent plan: Trigger → AI step (local model via Ollama or cloud) → action → destination, with error handling. Paid exports importable n8n JSON (Tools → n8n agent JSON). The Dark AI MCP server also exposes these tools to Claude/Cursor offline.";
+    return "Agent plan: Trigger → AI step (local model via Ollama or cloud) → action → destination, with error handling. Premium exports importable n8n JSON (Tools → n8n agent JSON). The Dark AI MCP server also exposes these tools to Claude/Cursor offline.";
   if (/qa|test|report/.test(s))
-    return "QA checklist: smoke, login, forms, payments, mobile layout, performance, accessibility, error states. Paid generates a scored Markdown report into your workspace.";
+    return "QA checklist: smoke, login, forms, payments, mobile layout, performance, accessibility, error states. Premium generates a scored Markdown report into your workspace.";
   if (/dubai|job|career|resume|cv/.test(s))
-    return "Dubai job plan: 1) Target QA/AI roles 2) Tailor CV with Selenium/Katalon/AI projects incl. Dark AI 3) Apply daily on Bayt/GulfTalent/LinkedIn 4) Track replies 5) Interview prep. Paid Career mode builds the full tracker + cover letters.";
+    return "Dubai job plan: 1) Target QA/AI roles 2) Tailor CV with Selenium/Katalon/AI projects incl. Dark AI 3) Apply daily on Bayt/GulfTalent/LinkedIn 4) Track replies 5) Interview prep. Premium Career mode builds the full tracker + cover letters.";
   if (/mcp|offline|ollama|local model/.test(s))
-    return "Dark AI works offline with a local model: install Ollama, run `ollama pull llama3.1`, then Settings → Offline AI → Test connection. The darkai-mcp server exe exposes Dark AI tools to Claude Desktop/Cursor using that same local model. Paid unlocks local-model chat in this app.";
-  if (/remember/.test(s)) return "Use Tools → Memory to save notes (Free: 1 note, Paid: full memory). Paid AI uses your memory in every chat.";
+    return "Dark AI works offline with a local model: install Ollama, run `ollama pull llama3.1`, then Settings → Offline AI → Test connection. The darkai-mcp server exe exposes Dark AI tools to Claude Desktop/Cursor using that same local model. Premium unlocks full local-model chat in this app; the Demo is limited local model / demo brain only.";
+  if (/remember/.test(s)) return "Use Tools → Memory to save notes (Demo: 5 notes, Premium: unlimited). Premium AI uses your memory in every chat.";
   const calc = q.match(/^[\d\s+\-*/().%]+$/);
   if (calc && /\d/.test(q) && /[+\-*/]/.test(q)) {
     try { return "Answer: " + Function('"use strict";return(' + q.replace(/[^0-9+\-*/().%\s]/g, "") + ")")(); } catch {}
   }
-  return "Offline demo brain here — I can help with pricing, Selenium/Katalon, websites, n8n agents, QA, jobs, MCP/offline setup and simple maths. For proper AI answers, activate Paid ($100/month): then I answer with your offline local model first, or cloud AI. (Free demo, rule-based — not the full model.)";
+  return "Offline demo brain here — I can help with pricing, Selenium/Katalon, websites, n8n agents, QA, jobs, MCP/offline setup and simple maths. For proper AI answers, activate Premium ($100/month): then I answer with your offline local model first, or cloud AI. (Paid Demo preview, rule-based — not the full model.)";
 }
 
 /* ---------- generators (content built here, saved via approved IPC) ---------- */
@@ -133,53 +177,74 @@ api.onChatChunk(({ delta }) => {
   $("messages").scrollTop = $("messages").scrollHeight;
 });
 
+function demoWatermark(text) {
+  return "⬛ DARK AI DEMO PREVIEW — $10 Demo (1 day, no refund), preview only. Premium $100/month unlocks the full AI.\n\n" + text;
+}
 async function send() {
   const text = $("input").value.trim(); if (!text) return;
   $("input").value = "";
   addBubble("user", text);
-  const paid = state && state.plan === "paid";
-  const wantDemo = $("brain").value === "demo" || !paid || (state.settings.routing === "demo-only");
-  if (wantDemo) {
-    if (!paid) {
-      const r = await api.useDemo();
-      if (!r.ok) { addBubble("assistant", "🔒 " + r.error, "Free demo limit"); applyState(await api.getState()); return; }
+  if (plan() === "none") {
+    addBubble("assistant", "🔒 Chat is locked. " + LOCK_TEXT, "Locked — Pricing & Access");
+    applyState(await api.getState());
+    return;
+  }
+  const useBrain = $("brain").value === "demo-brain";
+  if (useBrain) {
+    if (plan() === "demo") {
+      const r = await api.consumeDemoUse("chat");
+      if (r.state) applyState(r.state);
+      if (!r.ok) { addBubble("assistant", r.error, "Demo locked"); return; }
+      const reply = demoBrain(text); lastReply = reply;
+      addBubble("assistant", demoWatermark(reply),
+        "Demo preview · offline demo brain · " + state.demoRemaining + "/" + state.demoLimit + " left");
+      return;
     }
     const reply = demoBrain(text); lastReply = reply;
     addBubble("assistant", reply, "Offline demo brain (rule-based)");
-    applyState(await api.getState()); return;
+    return;
   }
-  // Paid live AI via main process (offline local first by default).
+  /* Auto: Demo = limited local model only (main counts the use and
+     refuses BYOK/backend/cloud); Premium = full routing. */
   const mode = $("mode").value;
   const system = "You are DARK AI, a premium AI agent by Gaurav Savla. Mode: " + mode +
     ". Be direct, practical and complete. You can generate websites, n8n agents, mobile apps, QA reports, code and plans." +
     (state.memory.length ? "\nUser memory notes:\n- " + state.memory.join("\n- ") : "") +
-    (attachedText ? "\nAttached file (" + attachedName + "):\n" + attachedText.slice(0, 30000) : "");
+    (plan() === "paid" && attachedText ? "\nAttached file (" + attachedName + "):\n" + attachedText.slice(0, 30000) : "");
   const history = currentChat().messages.slice(-20).map(m => ({ role: m.role, content: m.content }));
   streamText = ""; streamBubble = addBubble("assistant", "⏳ Dark AI is thinking…", null, false);
   const r = await api.sendChat({ streamId: "s1", messages: [{ role: "system", content: system }].concat(history) });
   streamBubble.remove(); streamBubble = null;
-  if (r.ok) { lastReply = r.text; addBubble("assistant", r.text, r.source || "Dark AI"); }
-  else addBubble("assistant", "⚠ " + r.error + "\n\nTip: Settings → Offline AI → Test Ollama connection, or add a cloud key. Demo brain is still available in the AI source selector.", "No AI source answered");
+  if (r.state) applyState(r.state);
+  if (r.ok) {
+    lastReply = r.text;
+    addBubble("assistant", plan() === "demo" || r.plan === "demo" ? demoWatermark(r.text) : r.text, r.source || "Dark AI");
+  } else if (r.demoFallback) {
+    const reply = demoBrain(text); lastReply = reply;
+    addBubble("assistant", demoWatermark(reply),
+      "Demo preview · offline demo brain (no limited local model answered) · " +
+      state.demoRemaining + "/" + state.demoLimit + " left");
+  } else if (r.locked) {
+    addBubble("assistant", r.error, "Locked — Pricing & Access");
+  } else {
+    addBubble("assistant", "⚠ " + r.error + "\n\nTip: Settings → Offline AI → Test Ollama connection, or add a cloud key (Premium).", "No AI source answered");
+  }
 }
-
 /* ---------- wiring ---------- */
-document.querySelectorAll(".nav").forEach(b => b.onclick = () => {
-  document.querySelectorAll(".nav").forEach(x => x.classList.remove("active"));
-  document.querySelectorAll(".panel").forEach(x => x.classList.remove("active"));
-  b.classList.add("active"); $("panel-" + b.dataset.panel).classList.add("active");
-});
+document.querySelectorAll(".nav").forEach(b => b.onclick = () => showPanel(b.dataset.panel));
 $("send").onclick = send;
 $("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
 $("newChat").onclick = () => { currentId = null; currentChat(); renderChatList(); renderMessages(); };
 document.querySelectorAll("#chips button").forEach(b => b.onclick = () => { $("input").value = b.textContent; send(); });
 $("fileInput").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  if (state.plan !== "paid") { $("attachInfo").textContent = "🔒 File attach is Paid ($100/month)."; return; }
+  if (plan() !== "paid") { $("attachInfo").textContent = "🔒 File attach is Premium only ($100/month). The $10 Demo is preview-only. " + LOCK_TEXT; e.target.value = ""; return; }
   if (f.size > 512 * 1024) { $("attachInfo").textContent = "File too large (max 512 KB text)."; return; }
   attachedText = await f.text(); attachedName = f.name;
-  $("attachInfo").textContent = "Attached: " + f.name + " (" + attachedText.split(/\s+/).length + " words) — sent with your next Paid message, never uploaded by the demo.";
+  $("attachInfo").textContent = "Attached: " + f.name + " (" + attachedText.split(/\s+/).length + " words) — sent with your next Premium message.";
 };
 $("voiceBtn").onclick = () => {
+  if (plan() !== "paid") { addBubble("assistant", "🔒 Voice input is Premium only ($100/month). The $10 Demo is preview-only. " + LOCK_TEXT, "Locked"); return; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { addBubble("assistant", "Voice input is not available in this build/browser engine. You can still type — and 🔊 Speak reads replies aloud.", "Voice"); return; }
   const rec = new SR(); rec.lang = "en-IN";
@@ -187,10 +252,12 @@ $("voiceBtn").onclick = () => {
   rec.start();
 };
 $("speakLast").onclick = () => {
+  if (plan() !== "paid") { addBubble("assistant", "🔒 Voice playback is Premium only ($100/month). " + LOCK_TEXT, "Locked"); return; }
   if (!lastReply) return;
   const u = new SpeechSynthesisUtterance(lastReply.slice(0, 600)); speechSynthesis.speak(u);
 };
 $("exportChat").onclick = async () => {
+  if (plan() !== "paid") { addBubble("assistant", "🔒 Downloads/exports unlock only after payment: Export/download is Premium only ($100/month). The $10 Demo is in-app watermarked preview only, no refund, no file downloads. " + LOCK_TEXT, "Locked"); return; }
   const md = "# Dark AI chat\n\n" + currentChat().messages.map(m => "**" + m.role + ":** " + m.content).join("\n\n");
   const r = await api.saveExport("dark-ai-chat.md", md);
   addBubble("assistant", r.ok ? "Saved: " + r.path : "🔒 " + r.error, "Export");
@@ -198,16 +265,40 @@ $("exportChat").onclick = async () => {
 $("chooseWorkspace").onclick = async () => { const r = await api.chooseWorkspace(); if (r.state) applyState(r.state); $("toolStatus").textContent = r.ok ? "Workspace set." : r.error; };
 $("listWorkspace").onclick = async () => {
   const r = await api.listWorkspace();
+  if (r.state) applyState(r.state);
   $("workspaceList").textContent = r.ok ? r.entries.map(e => (e.dir ? "📁 " : "📄 ") + e.name).join("\n") : r.error;
 };
 document.querySelectorAll(".gen").forEach(b => b.onclick = async () => {
-  const g = genContent(b.dataset.kind, $("genName").value.trim());
+  const kind = b.dataset.kind;
+  const g = genContent(kind, $("genName").value.trim());
+  if (plan() === "none") {
+    $("toolPreview").textContent = "";
+    $("toolStatus").textContent = "🔒 Tools are locked. " + LOCK_TEXT;
+    return;
+  }
+  if (plan() === "demo") {
+    const r = await api.consumeDemoUse("tool:" + kind);
+    if (r.state) applyState(r.state);
+    if (!r.ok) { $("toolStatus").textContent = r.error; return; }
+    const preview = g.text.slice(0, 1200);
+    $("toolPreview").textContent =
+      "⬛ DARK AI DEMO PREVIEW — watermarked, truncated, preview only.\n" +
+      "No save/export/download in the $10 Demo (1 day, no refund). Premium $100/month saves the full file.\n" +
+      "File (Premium): " + g.file + "\n----------------------------------------\n" +
+      preview + (g.text.length > preview.length ? "\n… [preview truncated]" : "");
+    $("toolStatus").textContent = "🎟 Demo preview shown · " + state.demoRemaining + "/" + state.demoLimit +
+      " uses left · expires in " + fmtLeft(state.demoMsRemaining) + ".";
+    return;
+  }
+  $("toolPreview").textContent = "";
   const r = await api.writeWorkspaceFile(g.file, g.text);
-  $("toolStatus").textContent = r.ok ? "✅ Saved: " + r.path : "🔒 " + r.error;
+  if (r.state) applyState(r.state);
+  $("toolStatus").textContent = r.ok ? "✅ Saved: " + r.path : r.error;
 });
 document.querySelectorAll(".cmd").forEach(b => b.onclick = async () => {
   $("cmdOutput").textContent = "Running (approval dialog)…";
   const r = await api.runCommand(b.dataset.cmd);
+  if (r.state) applyState(r.state);
   $("cmdOutput").textContent = r.output || r.error || "";
 });
 $("addMemory").onclick = async () => {
@@ -227,7 +318,11 @@ const MCP_CONFIG = JSON.stringify({
   }
 }, null, 2);
 $("mcpConfig").textContent = MCP_CONFIG;
-$("copyMcp").onclick = async () => { await api.copyText(MCP_CONFIG); $("mcpStatus").textContent = "Copied. Paste into Claude Desktop / Cursor MCP settings, fix the exe path, restart that app."; };
+$("copyMcp").onclick = async () => {
+  if (plan() !== "paid") { $("mcpStatus").textContent = "🔒 The MCP server bundle is Premium only ($100/month). " + LOCK_TEXT; return; }
+  await api.copyText(MCP_CONFIG);
+  $("mcpStatus").textContent = "Copied. Paste into Claude Desktop / Cursor MCP settings, fix the exe path, restart that app.";
+};
 
 $("saveSettings").onclick = async () => {
   const r = await api.saveSettings({
@@ -259,14 +354,28 @@ $("activate").onclick = async () => {
   $("licenseStatus").textContent = r.message || r.error;
   if (r.state) applyState(r.state);
 };
-$("deactivate").onclick = async () => { const r = await api.deactivateLicense(); if (r.state) applyState(r.state); $("licenseStatus").textContent = "Back to Free demo."; };
+$("deactivate").onclick = async () => { const r = await api.deactivateLicense(); if (r.state) applyState(r.state); $("licenseStatus").textContent = "Deactivated. Chat and tools are locked. " + LOCK_TEXT; };
+$("copyPaypal").onclick = async () => {
+  await api.copyText(PAYPAL_EMAIL);
+  $("paypalStatus").textContent = "Copied: " + PAYPAL_EMAIL + " — send $10 (Demo, 1 day, no refund) or $100 (Premium first month), " +
+    "put your buyer email + plan + Dark AI username/email in the PayPal note, then email receipt/screenshot + transaction ID to " + SUPPORT_EMAIL + ".";
+};
 $("requestAccess").onclick = () => api.openExternal(
   "mailto:gsavla6@gmail.com?subject=" + encodeURIComponent("DARK AI Access Request") +
-  "&body=" + encodeURIComponent("Name:\nUse case:\nTier: Paid $100/month\n"));
+  "&body=" + encodeURIComponent("Name:\nUse case:\nPlan: Demo $10 one-time (1 day, no refund) / Premium $100/month\n" +
+    "I will pay via PayPal to " + PAYPAL_EMAIL + " and email the receipt/screenshot + transaction ID for manual activation.\n"));
 
 (async () => {
   applyState(await api.getState());
   currentChat(); renderChatList(); renderMessages();
   if (!currentChat().messages.length)
-    addBubble("assistant", "⬛ DARK AI desktop ready.\nFree: 5 offline demo chats/day. Paid ($100/month): offline local-model AI + cloud AI + desktop tools + MCP bundle.\nFirst-run offline setup: install Ollama → `ollama pull llama3.1` → Settings → Test Ollama connection.", "DARK AI");
+    addBubble("assistant", state.plan === "paid"
+      ? "⬛ DARK AI Premium ready ($100/month).\nOffline local-model AI + cloud AI + desktop tools + MCP bundle unlocked.\nFirst-run offline setup: install Ollama → `ollama pull llama3.1` → Settings → Test Ollama connection."
+      : state.plan === "demo"
+      ? "⬛ DARK AI Demo active ($10, 1 day only, no refund).\n" + state.demoRemaining + "/" + state.demoLimit +
+        " chats/tool uses left · expires in " + fmtLeft(state.demoMsRemaining) +
+        ". Watermarked previews only. Premium ($100/month) unlocks everything."
+      : "⬛ DARK AI desktop — everything is paid.\n🔒 Chat and tools are locked until activation.\n" + LOCK_TEXT +
+        "\nSee Pricing & Access for the $10 Demo (1 day, no refund) vs $100/month Premium comparison.",
+      "DARK AI");
 })();
