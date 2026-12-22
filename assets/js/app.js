@@ -18,7 +18,12 @@ async function sha256Hex(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/* Flagship proprietary API models (Paid + BYOK/backend only; never bundled,
+   never offline, never unlimited): GPT-6.3 Astra and Claude Sonnet 5.6. */
+const FLAGSHIP_MODELS = ["gpt-6.3-astra", "claude-sonnet-5-6"];
 const MODELS = [
+  ["OpenAI","GPT-6.3 Astra","gpt-6.3-astra",false,"💎 Paid flagship · Flagship Reasoning / Persistent · 1.05M context (922K in / 128K out) · text/image/audio/video · reasoning low–max · persistent up to 24h (Responses API/backend) · API $8 in / $0.40 cached / $40 out per 1M tokens · best for hardest reasoning, long tasks, multimodal"],
+  ["Anthropic","Claude Sonnet 5.6","claude-sonnet-5-6",false,"💎 Paid flagship · Fast Coding/Agent · 1M context · 128K output · adaptive thinking always on · API $2 in / $10 out per 1M tokens · best for fast coding, agents, office/document work"],
   ["OpenAI","GPT-4o mini","gpt-4o-mini",true,"Fast everyday chat + code"],
   ["OpenAI","GPT-4o","gpt-4o",false,"Multimodal flagship"],
   ["OpenAI","GPT-4.1","gpt-4.1",false,"Long-context coding"],
@@ -95,7 +100,13 @@ const MODE_PROMPTS = {
   "Agent Builder": "You are DARK AI Agent Builder: n8n/automation design, credentials, error handling.",
   "QA Tester": "You are DARK AI QA Tester: test plans, Selenium/Katalon/Xray, stability reports.",
   "Career/Job": "You are DARK AI Career mode: Dubai/Mumbai job search, CV, applications, interview prep.",
-  "Business": "You are DARK AI Business mode: offers, pricing, marketing, money-first practical steps."
+  "Business": "You are DARK AI Business mode: offers, pricing, marketing, money-first practical steps. Recommended: Claude Sonnet 5.6 (Paid) for fast drafting, GPT-6.3 Astra (Paid) for hard strategy.",
+  "Deep Research": "You are DARK AI Deep Research mode: multi-source synthesis, citations, uncertainty, structured report. Recommended: GPT-6.3 Astra (Paid, high/max reasoning) or local Ollama offline for private drafts.",
+  "Coding Agent": "You are DARK AI Coding Agent: plan, edit, test, iterate; working code + regression tests. Recommended: Claude Sonnet 5.6 (Paid) for fast coding/agent loops, GPT-6.3 Astra (Paid) for hardest bugs/architecture.",
+  "Document/Office": "You are DARK AI Document/Office mode: summarise, draft, tables, slides, spreadsheets, email. Recommended: Claude Sonnet 5.6 (Paid) or local Ollama offline for private documents.",
+  "Audio/Video Understanding": "You are DARK AI Audio/Video Understanding mode: transcript analysis, timestamps, key moments, action items. Recommended: GPT-6.3 Astra (Paid, multimodal) — media is sent to the provider; Demo cannot use it.",
+  "Long Task (Persistent)": "You are DARK AI Long Task mode: break the goal into milestones, checkpoints and resumable steps. Recommended: GPT-6.3 Astra Persistent (Paid, Responses API/backend, up to 24h) — static page cannot run background jobs alone.",
+  "QA/Testing": "You are DARK AI QA/Testing mode: test plans, Selenium/Katalon/Xray, stability reports, defect analysis. Recommended: Claude Sonnet 5.6 (Paid) for fast test code, GPT-6.3 Astra (Paid) for deep failure analysis."
 };
 const mode = () => ($("modeSelect") ? $("modeSelect").value : "General");
 let lastSiteHtml = "", lastAgentJson = "", lastAppCode = "", lastAppFile = "App.tsx", lastReport = "";
@@ -346,8 +357,10 @@ function offlineReply(qRaw) {
     (paid ? "Download it and run it locally." : "Demo shows a preview; starter download is Paid.") + tail;
   if (/test|qa|stability|bug/.test(q)) return "Website Testing below scores 10 checks and builds a QA report. " +
     "It does not remotely scan (browser CORS) — it structures checks you/automation run." + tail;
-  if (/model|gpt|claude|gemini|llama/.test(q)) return "Catalog has " + MODELS.length + " models. Demo models / Included in Demo: GPT-4o-mini, Gemini, LLaMA (offline demo brain in Demo). " +
-    "Live model chat is Paid + your own provider key in this MVP." + tail;
+  if (/astra|sonnet|model|gpt|claude|gemini|llama/.test(q)) return "Catalog has " + MODELS.length + " models. Flagships (Paid $100/month + your own provider key or DARK AI backend credits — never bundled/offline/unlimited): " +
+    "GPT-6.3 Astra (gpt-6.3-astra, 1.05M context, text/image/audio/video, reasoning low–max, persistent up to 24h via Responses API/backend, API $8/$40 per 1M tokens) and " +
+    "Claude Sonnet 5.6 (claude-sonnet-5-6, 1M context, adaptive thinking, API $2/$10 per 1M). Demo ($10/1 day) has NO live Astra/Sonnet — offline demo brain only. " +
+    "Example cost you pay the provider on BYOK: 100K input + 10K output ≈ Astra $1.20, Sonnet $0.30." + tail;
   if (/plan|launch|business|earn|money/.test(q)) return "Quick plan: 1) One clear offer + audience. 2) Landing page (Builder below). " +
     "3) One traffic channel, daily. 4) Capture leads (access form pattern). 5) Measure signups → sales weekly; cut what doesn't convert." + tail;
   if (/hello|hi\b|hey/.test(q)) return "Hello! I'm the DARK AI Demo brain ($10, 1 day only, no refund). Ask about planning, Selenium/Katalon, websites, agents, apps, models or pricing." + tail;
@@ -361,10 +374,53 @@ async function byokReply(messages) {
   const key = $("apiKey").value.trim();
   const model = $("modelId").value.trim();
   if (!base || !key || !model) throw new Error("Add base URL, API key and model in Model Router first.");
+  const preset = $("providerPreset") ? $("providerPreset").value : "custom";
+  const effort = $("reasoningEffort") ? $("reasoningEffort").value : "medium";
+  const persistent = $("persistentMode") ? $("persistentMode").checked : false;
+  /* Anthropic Messages API format differs from OpenAI-compatible:
+     POST /v1/messages, x-api-key + anthropic-version headers, system separate.
+     Browser-direct Anthropic calls expose your key in this browser and may hit
+     CORS — prefer the DARK AI backend / desktop app for Sonnet 5.6. */
+  if (preset === "anthropic-sonnet" || model.indexOf("claude-") === 0) {
+    const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n");
+    const msgs = messages.filter((m) => m.role !== "system")
+      .map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content }));
+    const res = await fetch(base + "/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({ model, max_tokens: 8192, system, messages: msgs })
+    });
+    if (!res.ok) throw new Error("Anthropic error " + res.status + ": " + (await res.text()).slice(0, 300) +
+      " (browser-direct may be blocked by CORS; use desktop/backend)");
+    const data = await res.json();
+    const text = data && Array.isArray(data.content)
+      ? data.content.filter((b) => b.type === "text").map((b) => b.text).join("") : "";
+    if (!text) throw new Error("Anthropic returned no text content.");
+    return text;
+  }
+  /* GPT-6.3 Astra persistent/long-task: Responses API. Background jobs that
+     run up to 24h need backend polling/storage — this static page can start
+     the request and report its id/status, it cannot babysit it for a day. */
+  if (persistent && model === "gpt-6.3-astra") {
+    const res = await fetch(base + "/responses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+      body: JSON.stringify({ model, input: messages, reasoning: { effort }, background: true })
+    });
+    if (!res.ok) throw new Error("OpenAI Responses error " + res.status + ": " + (await res.text()).slice(0, 300));
+    const data = await res.json();
+    if (data.output_text) return data.output_text;
+    return "Persistent Astra task started via Responses API (id: " + (data.id || "unknown") +
+      ", status: " + (data.status || "queued") + "). Long tasks up to 24h need the DARK AI backend to poll and deliver the result; keep this id safe.";
+  }
+  const payload = { model, messages };
+  if (model === "gpt-6.3-astra") payload.reasoning_effort = effort;
   const res = await fetch(base + "/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-    body: JSON.stringify({ model, messages })
+    body: JSON.stringify(payload)
   });
   if (!res.ok) throw new Error("Provider error " + res.status + ": " + (await res.text()).slice(0, 300));
   const data = await res.json();
@@ -559,12 +615,17 @@ function renderModels(filter) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "model";
     b.innerHTML = '<span class="provider">' + esc(provider) + "</span><strong>" + esc(name) + "</strong>" +
-      (demo ? '<span class="badge demo">Included in Demo</span>' : '<span class="badge">Paid / your key</span>') +
+      (demo ? '<span class="badge demo">Included in Demo</span>'
+        : FLAGSHIP_MODELS.includes(id) ? '<span class="badge flagship">💎 Paid flagship · BYOK/backend</span>'
+        : '<span class="badge">Paid / your key</span>') +
       '<span class="strength">' + esc(strength) + "<br><code>" + esc(id) + "</code></span>";
     b.addEventListener("click", () => {
       if (!requirePaid("Live model selection", $("settingsStatus"))) return;
       $("modelId").value = id;
-      $("settingsStatus").textContent = "Model set to " + id + " — add your provider key + tick BYOK.";
+      if (id === "gpt-6.3-astra") { $("providerPreset").value = "openai-astra"; $("baseUrl").value = "https://api.openai.com/v1"; }
+      if (id === "claude-sonnet-5-6") { $("providerPreset").value = "anthropic-sonnet"; $("baseUrl").value = "https://api.anthropic.com/v1"; }
+      $("settingsStatus").textContent = "Model set to " + id + " — add your provider key + tick BYOK." +
+        (FLAGSHIP_MODELS.includes(id) ? " Flagship is Paid + BYOK/backend credits only (provider usage billed separately; Astra is expensive)." : "");
     });
     $("modelGrid").appendChild(b);
   });
@@ -578,6 +639,9 @@ $("modelSearch").addEventListener("input", (e) => renderModels(e.target.value));
     if (s.baseUrl) $("baseUrl").value = s.baseUrl;
     if (s.modelId) $("modelId").value = s.modelId;
     if (s.apiKey) $("apiKey").value = s.apiKey;
+    if (s.providerPreset && $("providerPreset")) $("providerPreset").value = s.providerPreset;
+    if (s.reasoningEffort && $("reasoningEffort")) $("reasoningEffort").value = s.reasoningEffort;
+    if ($("persistentMode")) $("persistentMode").checked = Boolean(s.persistentMode);
     $("useByok").checked = Boolean(s.useByok);
   } catch (e) { /* ignore corrupt local settings */ }
 })();
@@ -586,9 +650,25 @@ $("settingsForm").addEventListener("submit", (e) => {
   if (!requirePaid("BYOK live models", $("settingsStatus"))) return;
   localStorage.setItem("darkai_settings", JSON.stringify({
     baseUrl: $("baseUrl").value.trim(), modelId: $("modelId").value.trim(),
+    providerPreset: $("providerPreset") ? $("providerPreset").value : "custom",
+    reasoningEffort: $("reasoningEffort") ? $("reasoningEffort").value : "medium",
+    persistentMode: $("persistentMode") ? $("persistentMode").checked : false,
     apiKey: $("apiKey").value.trim(), useByok: $("useByok").checked
   }));
   $("settingsStatus").textContent = "Saved in this browser only.";
+});
+const presetEl = $("providerPreset");
+if (presetEl) presetEl.addEventListener("change", () => {
+  if (!requirePaid("Flagship provider presets (Astra/Sonnet)", $("settingsStatus"))) { presetEl.value = "custom"; return; }
+  if (presetEl.value === "openai-astra") {
+    $("baseUrl").value = "https://api.openai.com/v1"; $("modelId").value = "gpt-6.3-astra";
+    $("settingsStatus").textContent = "GPT-6.3 Astra preset: add your OpenAI key, choose reasoning effort. API $8 in / $40 out per 1M — expensive; BYOK usage is billed by OpenAI to you.";
+  } else if (presetEl.value === "anthropic-sonnet") {
+    $("baseUrl").value = "https://api.anthropic.com/v1"; $("modelId").value = "claude-sonnet-5-6";
+    $("settingsStatus").textContent = "Claude Sonnet 5.6 preset: add your Anthropic key. Browser-direct calls expose the key in this browser and may hit CORS — desktop/backend preferred. API $2 in / $10 out per 1M.";
+  } else if (presetEl.value === "backend") {
+    $("settingsStatus").textContent = "DARK AI backend preset: enter your backend base URL + token; flagship use counts against backend credits (Phase 2 cap), not unlimited.";
+  }
 });
 $("toggleKeyBtn").addEventListener("click", () => {
   const k = $("apiKey"); k.type = k.type === "password" ? "text" : "password";
@@ -840,12 +920,12 @@ if (copyPaypalBtn) copyPaypalBtn.addEventListener("click", () =>
 /* init */
 MODELS.forEach((m) => {
   const o = document.createElement("option"); o.value = m[2];
-  o.textContent = m[1] + (m[3] ? " (Demo model)" : " (Paid/key)");
+  o.textContent = m[1] + (m[3] ? " (Demo model)" : FLAGSHIP_MODELS.includes(m[2]) ? " (💎 Paid flagship — BYOK/backend)" : " (Paid/key)");
   $("quickModel").appendChild(o);
 });
 $("quickModel").value = $("modelId").value;
 $("quickModel").addEventListener("change", (e) => {
-  if (!requirePaid("Live model selection", $("chatStatus"))) { e.target.value = "gpt-4o-mini"; return; }
+  if (!requirePaid("Live flagship/model selection (Astra/Sonnet are Paid + BYOK/backend; Demo has no live Astra/Sonnet)", $("chatStatus"))) { e.target.value = "gpt-4o-mini"; return; }
   $("modelId").value = e.target.value;
 });
 document.querySelectorAll(".chip").forEach((c) =>

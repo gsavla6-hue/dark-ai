@@ -151,3 +151,5 @@ input:focus,select:focus,textarea:focus{border-color:var(--cyan);
   .price-grid{grid-template-columns:1fr}
   .paypal-box code{display:inline-block;margin:.3rem 0;word-break:break-all}
 }
+
+.badge.flagship{background:linear-gradient(90deg,#7c3aed,#0891b2);color:#fff;border:1px solid #a78bfa;font-weight:700}

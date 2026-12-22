@@ -17,7 +17,7 @@ Live site (intended): https://gsavla6-hue.github.io/dark-ai
 | Validity | **1 day only** (24 hours from activation) | Monthly; cancel anytime |
 | Refund | **No refund** | No refund for the current period unless required by law/payment provider |
 | Chat | 50 total chats/tool uses in that day; offline demo brain / limited local model, short answers | Unlimited chat UI + live models via your API key |
-| Models | Catalog viewing; Demo models (GPT-4o-mini / Gemini / LLaMA) marked “Included in Demo” | 47-model catalog, BYOK routing |
+| Models | Catalog viewing; Demo models (GPT-4o-mini / Gemini / LLaMA) marked “Included in Demo” | 49-model catalog, BYOK routing |
 | Website builder | Watermarked preview only, **no download** | Download HTML, no watermark |
 | Downloads/exports | **None** — use in app only (website, n8n, mobile, QA, plan, chat export, template copy all locked) | **All downloads/exports** unlocked |
 | Agent / app / QA | Preview/checklist only | n8n JSON, app starter, QA report downloads |
@@ -102,7 +102,7 @@ customer download route.
   uploaded), “remember that…” local memory (Demo 5 notes, Paid unlimited),
   calculator, date/time, prompt improvement, code snippets (incl. Selenium /
   Katalon / Xray guidance).
-- Model Router: 47-model catalog; Paid BYOK to any OpenAI-compatible
+- Model Router: 49-model catalog; Paid BYOK to any OpenAI-compatible
   endpoint. Keys stay in your browser's local storage.
 - Voice (Paid, browser-dependent): speak replies, dictate input.
 - Access request: prefilled email to gsavla6@gmail.com (subject “DARK AI
@@ -117,7 +117,7 @@ calling, no server memory, no real payment enforcement. That requires the
 Phase-2 backend in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — tools,
 OAuth connectors, permissions/approvals, queues, and paid model usage.
 
-Roadmap claims from the original vision (hosted 47 models, unlimited
+Roadmap claims from the original vision (hosted 49 models, unlimited
 publishing, app-generation pipeline, voice/calling agent, offline proprietary
 engine, fine-tuning) are **not provided by this static repo**; they are
 Paid/approval roadmap items needing backend + provider agreements.
@@ -150,3 +150,43 @@ after load except optional BYOK calls you configure.
 
 Docs: [Architecture](docs/ARCHITECTURE.md) · [API / BYOK](docs/API.md) ·
 [Roadmap](docs/ROADMAP.md)
+
+## 💎 Flagship one-stop models — GPT-6.3 Astra + Claude Sonnet 5.6 (Paid)
+
+Dark AI is a one-stop machine because it routes each job to the right brain:
+
+| Job | Recommended brain |
+|---|---|
+| Deep Research, hardest reasoning, Audio/Video Understanding, Long Task (Persistent) | **GPT-6.3 Astra** (`gpt-6.3-astra`) — 1.05M context (922K in / 128K out), text/image/audio/video, reasoning effort low/medium/high/xhigh/max, persistent mode up to 24h via Responses API/backend |
+| Coding Agent, Document/Office, QA/Testing, fast agents | **Claude Sonnet 5.6** (`claude-sonnet-5-6`) — 1M context, 128K output, adaptive thinking always on |
+| Private/offline everyday work | Local Ollama / LM Studio / llama.cpp (desktop/MCP) |
+
+**Honest pricing:** Astra and Sonnet are proprietary API models. They are
+**not bundled in the exe, not offline and not unlimited**, and Dark AI does
+not own them. **Demo ($10 / 1 day / no refund) has no live Astra/Sonnet.**
+**Paid ($100/month)** unlocks them only via **your own provider key (BYOK —
+the provider bills you directly)** or **Dark AI backend credits** (Phase 2,
+credit-capped, e.g. 2,000 credits/month — never unlimited).
+
+API prices per 1M tokens: Astra **$8 input / $0.40 cached / $40 output**
+(long-context rates higher — Astra is expensive, use high/max reasoning and
+persistent mode only when the job needs it); Sonnet **$2 input / $10 output**.
+Example: 100K input + 10K output ≈ **Astra $1.20**, **Sonnet $0.30**.
+Data you send to Astra/Sonnet goes to OpenAI/Anthropic under their terms —
+do not send secrets or private files you would not send to that provider.
+
+### Dead-simple API integration (Paid buyers)
+
+1. Create your own key + add billing/credits:
+   - OpenAI: platform.openai.com → API keys → create key; add billing and set a usage limit.
+   - Anthropic: console.anthropic.com → API keys → create key; add credits/billing.
+2. Paste the key in Dark AI Settings — the flagship model auto-fills
+   (OpenAI key → GPT-6.3 Astra; Anthropic key → Claude Sonnet 5.6).
+3. Save settings → **Test Connection** → start chatting. Choose reasoning
+   effort for Astra; tick Persistent only for long tasks (Responses API;
+   up-to-24h jobs need backend polling to deliver the final result).
+4. Keys are stored only on your device (desktop: OS keychain; web: this
+   browser), sent only to that provider, and never sent to a Dark AI server,
+   put in the repo, or logged. Never share your key in chat/email.
+   Web browser-direct calls can expose the key in the browser and may hit
+   CORS (especially Anthropic) — desktop app or Dark AI backend is preferred.

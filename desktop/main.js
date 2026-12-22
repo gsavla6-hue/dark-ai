@@ -35,6 +35,7 @@ function defaultStore() {
     memory: [],
     settings: {
       backendUrl: "", byokBaseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini",
+      providerPreset: "custom", reasoningEffort: "medium", persistentMode: false,
       ollamaUrl: "http://127.0.0.1:11434", ollamaModel: "llama3.1",
       localLlmUrl: "http://127.0.0.1:1234/v1", localLlmModel: "local-model",
       routing: "offline-first" // offline-first | cloud-first (Premium only; Demo is limited local)
@@ -133,7 +134,7 @@ function publicState() {
     settings: store.settings,
     licenseExpiresAt: store.licenseExpiresAt,
     licenseActivatedAt: store.licenseActivatedAt,
-    hasByokKey: !!getSecret("byokKey"), hasBackendToken: !!getSecret("backendToken"),
+    hasByokKey: !!getSecret("byokKey"), hasAnthropicKey: !!getSecret("anthropicKey"), hasBackendToken: !!getSecret("backendToken"),
     hasLicenseKey: !!getSecret("licenseKey"),
     secretsEncrypted: safeStorage.isEncryptionAvailable(),
     platform: process.platform, version: app.getVersion()
@@ -241,7 +242,7 @@ async function fetchJson(url, opts, timeoutMs) {
 
 /* OpenAI-compatible chat (BYOK cloud, Dark AI backend, or local LM Studio/llama.cpp).
    Streams via SSE when the endpoint supports it; chunks go to the renderer. */
-async function chatCompletions({ baseUrl, apiKey, model, messages, streamId }) {
+async function chatCompletions({ baseUrl, apiKey, model, messages, streamId, extraBody }) {
   const url = baseUrl.replace(/\/$/, "") + "/chat/completions";
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 180000);
@@ -250,7 +251,7 @@ async function chatCompletions({ baseUrl, apiKey, model, messages, streamId }) {
       method: "POST", signal: ctrl.signal,
       headers: Object.assign({ "Content-Type": "application/json" },
         apiKey ? { Authorization: "Bearer " + apiKey } : {}),
-      body: JSON.stringify({ model, messages, stream: true })
+      body: JSON.stringify(Object.assign({ model, messages, stream: true }, extraBody || {}))
     });
     if (!res.ok) {
       const txt = (await res.text()).slice(0, 600);
@@ -282,6 +283,46 @@ async function chatCompletions({ baseUrl, apiKey, model, messages, streamId }) {
   } catch (e) {
     return { ok: false, error: "Could not reach model endpoint (" + (e && e.message ? e.message : e) + "). Check URL/key/model and that the server is running." };
   } finally { clearTimeout(t); }
+}
+/* Anthropic Messages API (Claude Sonnet 5.6): format differs from
+   OpenAI-compatible — POST /v1/messages, x-api-key + anthropic-version,
+   system prompt separate, max_tokens required. Key stays in main process /
+   OS keychain and is sent only to Anthropic, never to a Dark AI server. */
+async function anthropicMessages({ apiKey, model, messages }) {
+  try {
+    const system = messages.filter(m => m.role === "system").map(m => m.content).join("\n");
+    const msgs = messages.filter(m => m.role !== "system")
+      .map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content }));
+    const r = await fetchJson("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: model || "claude-sonnet-5-6", max_tokens: 8192, system, messages: msgs })
+    }, 300000);
+    if (!r.ok) return { ok: false, error: "Anthropic returned " + r.status + ": " + r.text.slice(0, 400) +
+      " (check Anthropic key, billing/credits and model access)" };
+    const text = r.json && Array.isArray(r.json.content)
+      ? r.json.content.filter(b => b.type === "text").map(b => b.text).join("") : "";
+    return text ? { ok: true, text } : { ok: false, error: "Empty response from Anthropic." };
+  } catch (e) { return { ok: false, error: "Could not reach Anthropic API (" + (e && e.message ? e.message : e) + ")." }; }
+}
+/* GPT-6.3 Astra Persistent / Long Task via OpenAI Responses API.
+   Background jobs can run up to 24h; desktop starts the job and reports
+   id/status. Polling/delivery across restarts belongs to the backend. */
+async function openAiResponses({ apiKey, model, messages, reasoningEffort }) {
+  try {
+    const r = await fetchJson("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
+      body: JSON.stringify({ model: model || "gpt-6.3-astra", input: messages,
+        reasoning: { effort: reasoningEffort || "medium" }, background: true })
+    }, 120000);
+    if (!r.ok) return { ok: false, error: "OpenAI Responses returned " + r.status + ": " + r.text.slice(0, 400) };
+    if (r.json && r.json.output_text) return { ok: true, text: r.json.output_text };
+    return { ok: true, text: "Persistent GPT-6.3 Astra task started (id: " +
+      ((r.json && r.json.id) || "unknown") + ", status: " + ((r.json && r.json.status) || "queued") +
+      "). Long tasks up to 24h need backend polling to deliver the final result; keep this id safe." };
+  } catch (e) { return { ok: false, error: "Could not reach OpenAI Responses API (" + (e && e.message ? e.message : e) + ")." }; }
 }
 /* Ollama native chat API. */
 async function ollamaChat({ baseUrl, model, messages, streamId }) {
@@ -319,14 +360,16 @@ async function ollamaChat({ baseUrl, model, messages, streamId }) {
 ipcMain.handle("state:get", () => publicState());
 
 ipcMain.handle("settings:save", (_e, s) => {
-  const allowed = ["backendUrl", "byokBaseUrl", "model", "ollamaUrl", "ollamaModel", "localLlmUrl", "localLlmModel", "routing"];
+  const allowed = ["backendUrl", "byokBaseUrl", "model", "providerPreset", "reasoningEffort", "ollamaUrl", "ollamaModel", "localLlmUrl", "localLlmModel", "routing"];
   for (const k of allowed) if (typeof s[k] === "string") store.settings[k] = s[k].trim();
+  if (typeof s.persistentMode === "boolean") store.settings.persistentMode = s.persistentMode;
   if (typeof s.byokKey === "string" && s.byokKey) setSecret("byokKey", s.byokKey.trim());
+  if (typeof s.anthropicKey === "string" && s.anthropicKey) setSecret("anthropicKey", s.anthropicKey.trim());
   if (typeof s.backendToken === "string" && s.backendToken) setSecret("backendToken", s.backendToken.trim());
   saveStore(); return { ok: true, state: publicState() };
 });
 ipcMain.handle("settings:clearSecrets", () => {
-  setSecret("byokKey", ""); setSecret("backendToken", ""); return { ok: true, state: publicState() };
+  setSecret("byokKey", ""); setSecret("anthropicKey", ""); setSecret("backendToken", ""); return { ok: true, state: publicState() };
 });
 
 /* Test a local model endpoint. Localhost only — this button must not become
@@ -349,6 +392,38 @@ ipcMain.handle("local:test", async (_e, kind) => {
     const models = (r.json && r.json.data ? r.json.data : []).map(m => m.id);
     return { ok: true, message: "Local LLM server running. Models: " + (models.join(", ") || "(none listed)") };
   } catch { return { ok: false, error: "No local LLM server at " + s.localLlmUrl + ". Start LM Studio / llama.cpp server first." }; }
+});
+
+/* Test Connection for flagship BYOK keys. Premium only (Demo has no live
+   Astra/Sonnet). Keys are read from OS-keychain storage in main process,
+   sent only to the provider, and never logged or returned to renderer. */
+ipcMain.handle("cloud:test", async (_e, kind) => {
+  const gate = requirePaid("Flagship API connection test (GPT-6.3 Astra / Claude Sonnet 5.6)");
+  if (gate) return gate;
+  try {
+    if (kind === "anthropic") {
+      const key = getSecret("anthropicKey");
+      if (!key) return { ok: false, error: "Paste your Anthropic API key first, Save settings, then Test Connection." };
+      const r = await fetchJson("https://api.anthropic.com/v1/models", {
+        headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } }, 20000);
+      if (!r.ok) return { ok: false, error: "Anthropic test failed (" + r.status + "): " + r.text.slice(0, 300) +
+        " — check key, billing/credits and model access." };
+      const ids = r.json && Array.isArray(r.json.data) ? r.json.data.map(m => m.id) : [];
+      return { ok: true, message: "✅ Anthropic connected. Claude Sonnet 5.6 " +
+        (ids.includes("claude-sonnet-5-6") ? "is available on your key." :
+         "not listed for this key yet — check model access/billing. Models: " + (ids.slice(0, 8).join(", ") || "none listed")) };
+    }
+    const key = getSecret("byokKey");
+    if (!key) return { ok: false, error: "Paste your OpenAI API key first, Save settings, then Test Connection." };
+    const r = await fetchJson("https://api.openai.com/v1/models", {
+      headers: { Authorization: "Bearer " + key } }, 20000);
+    if (!r.ok) return { ok: false, error: "OpenAI test failed (" + r.status + "): " + r.text.slice(0, 300) +
+      " — check key, billing/credits and model access." };
+    const ids = r.json && Array.isArray(r.json.data) ? r.json.data.map(m => m.id) : [];
+    return { ok: true, message: "✅ OpenAI connected. GPT-6.3 Astra " +
+      (ids.includes("gpt-6.3-astra") ? "is available on your key. Remember: Astra API usage is expensive ($8/$40 per 1M)." :
+       "not listed for this key yet — check model access/billing.") };
+  } catch (e) { return { ok: false, error: "Connection test failed: " + (e && e.message ? e.message : e) }; }
 });
 
 ipcMain.handle("demo:consume", (_e, kind) => consumeDemoUse(kind));
@@ -379,17 +454,36 @@ ipcMain.handle("chat:send", async (_e, req) => {
     return r;
   };
   const cloud = async () => {
-    if (s.backendUrl) {
-      const r = await chatCompletions({ baseUrl: s.backendUrl, apiKey: getSecret("backendToken"), model: s.model, messages, streamId: req.streamId });
-      if (r.ok) return Object.assign(r, { source: "Dark AI backend" });
+    const preset = req.providerPreset || s.providerPreset || "custom";
+    const model = req.model || s.model;
+    const effort = req.reasoningEffort || s.reasoningEffort || "medium";
+    const persistent = typeof req.persistentMode === "boolean" ? req.persistentMode : !!s.persistentMode;
+    if (s.backendUrl && preset !== "openai-astra" && preset !== "anthropic-sonnet") {
+      const r = await chatCompletions({ baseUrl: s.backendUrl, apiKey: getSecret("backendToken"), model, messages, streamId: req.streamId,
+        extraBody: model === "gpt-6.3-astra" ? { reasoning_effort: effort } : {} });
+      if (r.ok) return Object.assign(r, { source: "Dark AI backend (credits)" });
       attempts.push("Backend: " + r.error);
     }
+    if (preset === "anthropic-sonnet" || String(model).indexOf("claude-") === 0) {
+      if (!getSecret("anthropicKey")) return { ok: false, error: "Claude Sonnet 5.6 needs your Anthropic API key: Settings → paste Anthropic key → Save → Test Connection. Paid + BYOK/backend only." };
+      const r = await anthropicMessages({ apiKey: getSecret("anthropicKey"), model: model || "claude-sonnet-5-6", messages });
+      if (r.ok) return Object.assign(r, { source: "Claude Sonnet 5.6 (your Anthropic key)" });
+      attempts.push("Anthropic: " + r.error);
+      return { ok: false, error: attempts.join(" | ") };
+    }
     if (getSecret("byokKey")) {
-      const r = await chatCompletions({ baseUrl: s.byokBaseUrl, apiKey: getSecret("byokKey"), model: s.model, messages, streamId: req.streamId });
-      if (r.ok) return Object.assign(r, { source: "Cloud BYOK" });
+      if (persistent && model === "gpt-6.3-astra") {
+        const r = await openAiResponses({ apiKey: getSecret("byokKey"), model, messages, reasoningEffort: effort });
+        if (r.ok) return Object.assign(r, { source: "GPT-6.3 Astra Persistent (Responses API, your OpenAI key)" });
+        attempts.push("Astra Persistent: " + r.error);
+        return { ok: false, error: attempts.join(" | ") };
+      }
+      const r = await chatCompletions({ baseUrl: s.byokBaseUrl, apiKey: getSecret("byokKey"), model, messages, streamId: req.streamId,
+        extraBody: model === "gpt-6.3-astra" ? { reasoning_effort: effort } : {} });
+      if (r.ok) return Object.assign(r, { source: model === "gpt-6.3-astra" ? "GPT-6.3 Astra (your OpenAI key)" : "Cloud BYOK" });
       attempts.push("BYOK: " + r.error);
     }
-    return { ok: false, error: attempts.join(" | ") || "No backend URL or BYOK key configured in Settings." };
+    return { ok: false, error: attempts.join(" | ") || "No backend URL or BYOK key configured. Settings: paste OpenAI key for GPT-6.3 Astra or Anthropic key for Claude Sonnet 5.6, Save, Test Connection." };
   };
   if (plan === "demo") {
     const used = consumeDemoUse("chat");
@@ -418,7 +512,9 @@ ipcMain.handle("chat:send", async (_e, req) => {
     return { ok: false, demoFallback: true, plan: "demo", state: publicState(),
       error: "No limited local model answered for the Demo. " + r.error };
   }
-  const order = s.routing === "cloud-first" ? [cloud, offline] : [offline, cloud];
+  const flagshipWanted = ["openai-astra", "anthropic-sonnet"].includes(req.providerPreset || s.providerPreset) ||
+    ["gpt-6.3-astra", "claude-sonnet-5-6"].includes(req.model || s.model);
+  const order = (flagshipWanted || s.routing === "cloud-first") ? [cloud, offline] : [offline, cloud];
   let last = null;
   for (const fn of order) { last = await fn(); if (last.ok) return last; attempts.push(last.error); }
   return { ok: false, error: "No AI source answered. " + attempts.join(" | ") };

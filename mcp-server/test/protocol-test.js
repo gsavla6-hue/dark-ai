@@ -73,7 +73,9 @@ function startServer(extraEnv, seedState) {
       DARKAI_PROBE_TIMEOUT_MS: "400",
       DARKAI_TIMEOUT_MS: "3000",
       DARKAI_LICENSE_SERVER_URL: "",
-      DARKAI_LICENSE_KEY: ""
+      DARKAI_LICENSE_KEY: "",
+      OPENAI_API_KEY: "", ANTHROPIC_API_KEY: "",
+      DARKAI_CLOUD_PROVIDER: "", DARKAI_CLOUD_MODEL: ""
     }, extraEnv || {}),
     stdio: ["pipe", "pipe", "pipe"]
   });
@@ -175,6 +177,11 @@ function pricingOk(text) {
         check("locked: status payment block", st.obj.payment.paypalEmail === "gsavla1234@gmail.com" &&
           st.obj.payment.activationEmail === "gsavla6@gmail.com" && st.obj.payment.instant === false);
         check("locked: status offline brain", st.obj.offlineModel.activeBrain === "offline-demo-brain");
+        check("locked: status flagship Astra+Sonnet Paid/BYOK, keys not configured",
+          st.obj.flagshipModels.astra.model === "gpt-6.3-astra" &&
+          st.obj.flagshipModels.sonnet.model === "claude-sonnet-5-6" &&
+          st.obj.flagshipModels.astra.keyConfigured === false &&
+          /not bundled/.test(st.obj.flagshipModels.note), JSON.stringify(st.obj.flagshipModels));
         const chat = await srv.call("darkai_chat", { message: "hello" });
         check("locked: chat locked with pricing", isErr(chat) && /locked/i.test(toolText(chat)) &&
           pricingOk(toolText(chat)), toolText(chat));
@@ -226,6 +233,10 @@ function pricingOk(text) {
         const chat = await srv.call("darkai_chat", { message: "hello" });
         check("demo: chat offline brain + demo watermark",
           /offline demo brain/i.test(toolText(chat)) && /DEMO PREVIEW/.test(toolText(chat)), toolText(chat));
+        const flagDemo = await srv.call("darkai_chat",
+          { message: "hello astra", model: "gpt-6.3-astra", provider: "openai" });
+        check("demo: flagship Astra locked, no live call",
+          isErr(flagDemo) && /Flagship models are Full Paid only/.test(toolText(flagDemo)), toolText(flagDemo));
         const calc = await srv.call("darkai_calculate", { expression: "(2+3)*4^2 - sqrt(81)" });
         check("demo: calculate works", /= 71$/.test(toolText(calc).trim()), toolText(calc));
         const calcBad = await srv.call("darkai_calculate", { expression: "process.exit(1)" });
@@ -237,6 +248,10 @@ function pricingOk(text) {
         check("demo: website file NOT written",
           !fs.existsSync(path.join(srv.workspace, "site", "index.html")) &&
           /NOT written/.test(toolText(site)));
+        const flagPaid = await srv.call("darkai_chat",
+          { message: "hello sonnet", model: "claude-sonnet-5-6", provider: "anthropic", mode: "coding-agent" });
+        check("paid: flagship Sonnet without key = clear setup error, no fake answer",
+          isErr(flagPaid) && /ANTHROPIC_API_KEY/.test(toolText(flagPaid)), toolText(flagPaid));
         const n8n = await srv.call("darkai_create_n8n_agent",
           { name: "Lead Agent", trigger: "webhook", action: "score lead", destination: "CRM" });
         check("demo: n8n watermarked preview (not full export)",
@@ -255,7 +270,7 @@ function pricingOk(text) {
         check("demo: read_file traversal blocked", isErr(escape), toolText(escape));
         const st2 = await status(srv);
         check("demo: calls counted (status exempt), remaining decremented",
-          st2.obj.remainingDemoCalls < 50 && st2.obj.remainingDemoCalls >= 40,
+          st2.obj.remainingDemoCalls < 50 && st2.obj.remainingDemoCalls >= 38,
           String(st2.obj.remainingDemoCalls));
       } finally { await srv.close(); }
     }

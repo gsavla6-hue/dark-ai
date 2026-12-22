@@ -43,11 +43,12 @@ const PRICE_TEXT = [
   "### [ DEMO — $10 one-time ]",
   "- **Valid 1 day only** (24 hours from activation), **50 total** tool/chat calls in that day.",
   "- Use only, watermarked previews — **NO full downloads, no full exports, no file writes**.",
-  "- Offline demo brain / limited local model, max " + DEMO_MEMORY_LIMIT + " memory notes.",
+  "- Offline demo brain / limited local model, max " + DEMO_MEMORY_LIMIT + " memory notes. NO live GPT-6.3 Astra / Claude Sonnet 5.6 in Demo.",
   "- **NO REFUND** on the Demo.",
   "",
   "### [ FULL PAID — $100/month ] ★ Premium",
   "- All tools, **all downloads and full exports**, local + configured cloud models, unlimited calls and memory.",
+  "- 💎 Flagships unlocked: **GPT-6.3 Astra** (`gpt-6.3-astra`, 1.05M context, multimodal, reasoning low–max, persistent up to 24h via Responses API/backend, API $8/$40 per 1M — expensive) + **Claude Sonnet 5.6** (`claude-sonnet-5-6`, 1M context, adaptive thinking, API $2/$10 per 1M). Proprietary API models: not bundled, not offline, not unlimited — Paid + your OPENAI_API_KEY / ANTHROPIC_API_KEY (provider bills you) or backend credits.",
   "- File writes when `DARKAI_WORKSPACE` is set and `DARKAI_ALLOW_WRITE=1`.",
   "- Cancel anytime; **no refund for the current period** unless required by law or the payment provider.",
   "",
@@ -67,6 +68,11 @@ const CONFIG = {
   localLlmUrl: (process.env.DARKAI_LOCAL_LLM_URL || "").replace(/\/+$/, ""),
   localLlmModel: process.env.DARKAI_LOCAL_LLM_MODEL || "local-model",
   localLlmKey: process.env.DARKAI_LOCAL_LLM_KEY || "",
+  openaiApiKey: process.env.OPENAI_API_KEY || "",
+  anthropicApiKey: process.env.ANTHROPIC_API_KEY || "",
+  cloudProvider: process.env.DARKAI_CLOUD_PROVIDER || "", // openai | anthropic
+  cloudModel: process.env.DARKAI_CLOUD_MODEL || "",
+  reasoningEffort: process.env.DARKAI_REASONING_EFFORT || "medium",
   licenseServerUrl: (process.env.DARKAI_LICENSE_SERVER_URL || "").replace(/\/+$/, ""),
   licenseKey: process.env.DARKAI_LICENSE_KEY || "",
   workspace: process.env.DARKAI_WORKSPACE || "",
@@ -319,7 +325,13 @@ const MODES = {
   developer: "You are DARK AI Developer Mind. Give root cause, minimal fix, code and a regression test.",
   qa: "You are DARK AI QA Tester. Think test cases, edge cases, automation and stability reports.",
   business: "You are DARK AI Business advisor. Focus on customers, pricing, costs and next actions.",
-  career: "You are DARK AI Career coach. Focus on roles, CV, applications and interview preparation."
+  career: "You are DARK AI Career coach. Focus on roles, CV, applications and interview preparation.",
+  "deep-research": "You are DARK AI Deep Research: multi-source synthesis, citations, uncertainty, structured report. Recommended: GPT-6.3 Astra (Paid).",
+  "coding-agent": "You are DARK AI Coding Agent: plan, edit, test, iterate. Recommended: Claude Sonnet 5.6 (Paid), Astra for hardest bugs.",
+  "document-office": "You are DARK AI Document/Office: summarise, draft, tables, slides, email. Recommended: Claude Sonnet 5.6 (Paid) or local Ollama offline.",
+  "audio-video": "You are DARK AI Audio/Video Understanding: timestamps, key moments, action items. Recommended: GPT-6.3 Astra multimodal (Paid).",
+  "long-task": "You are DARK AI Long Task: milestones, checkpoints, resumable steps. Recommended: GPT-6.3 Astra Persistent (Paid, Responses API/backend, up to 24h).",
+  "qa-testing": "You are DARK AI QA/Testing: test plans, Selenium/Katalon/Xray, stability reports. Recommended: Claude Sonnet 5.6 (Paid)."
 };
 function systemPrompt(mode) {
   let p = MODES[mode] || MODES.general;
@@ -349,6 +361,65 @@ async function probeLocalLlm() {
   } catch (e) {
     return { configured: true, running: false, url: CONFIG.localLlmUrl, model: CONFIG.localLlmModel, error: e.message };
   }
+}
+/* Flagship cloud chat (Paid only): GPT-6.3 Astra via OpenAI,
+   Claude Sonnet 5.6 via Anthropic Messages API. Keys come from MCP client
+   env (OPENAI_API_KEY / ANTHROPIC_API_KEY), are sent only to that provider,
+   and are never logged. No key = clear error, never a fake live answer. */
+async function chatWithFlagship(message, mode, args) {
+  args = args || {};
+  const provider = args.provider || CONFIG.cloudProvider ||
+    (args.model === "claude-sonnet-5-6" ? "anthropic" : args.model === "gpt-6.3-astra" ? "openai" : "");
+  const model = args.model || CONFIG.cloudModel ||
+    (provider === "anthropic" ? "claude-sonnet-5-6" : provider === "openai" ? "gpt-6.3-astra" : "");
+  if (!provider || !model) return null; // no flagship requested/configured
+  const effort = ["low","medium","high","xhigh","max"].includes(args.reasoningEffort) ? args.reasoningEffort : CONFIG.reasoningEffort;
+  if (provider === "anthropic" || model.indexOf("claude-") === 0) {
+    if (!CONFIG.anthropicApiKey) return { error: "Claude Sonnet 5.6 is Paid + your Anthropic key: set ANTHROPIC_API_KEY in the MCP client env (and DARKAI_CLOUD_PROVIDER=anthropic), restart the client. No fake live answer was generated." };
+    try {
+      const res = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-api-key": CONFIG.anthropicApiKey,
+          "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({ model: model, max_tokens: 8192, system: systemPrompt(mode),
+          messages: [{ role: "user", content: message }] })
+      }, Math.max(CONFIG.timeoutMs, 120000));
+      const data = await res.json().catch(() => ({}));
+      const text = data && Array.isArray(data.content)
+        ? data.content.filter((b) => b.type === "text").map((b) => b.text).join("") : "";
+      if (res.ok && text) return { text: text, source: "claude-sonnet-5-6 (your Anthropic key)" };
+      return { error: "Anthropic HTTP " + res.status + " — check ANTHROPIC_API_KEY, billing/credits and model access." };
+    } catch (e) { return { error: "Could not reach Anthropic API: " + e.message }; }
+  }
+  if (!CONFIG.openaiApiKey) return { error: "GPT-6.3 Astra is Paid + your OpenAI key: set OPENAI_API_KEY in the MCP client env (and DARKAI_CLOUD_PROVIDER=openai), restart the client. Astra API usage is expensive ($8/$40 per 1M). No fake live answer was generated." };
+  try {
+    if (args.persistent && model === "gpt-6.3-astra") {
+      const res = await fetchWithTimeout("https://api.openai.com/v1/responses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + CONFIG.openaiApiKey },
+        body: JSON.stringify({ model: model, reasoning: { effort: effort }, background: true,
+          input: [{ role: "system", content: systemPrompt(mode) }, { role: "user", content: message }] })
+      }, Math.max(CONFIG.timeoutMs, 120000));
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.output_text) return { text: data.output_text, source: "gpt-6.3-astra persistent (your OpenAI key)" };
+      if (res.ok) return { text: "Persistent GPT-6.3 Astra task started (id: " + (data.id || "unknown") +
+        ", status: " + (data.status || "queued") + "). Up-to-24h jobs need backend polling for final delivery.",
+        source: "gpt-6.3-astra persistent (Responses API)" };
+      return { error: "OpenAI Responses HTTP " + res.status + " — check OPENAI_API_KEY, billing and model access." };
+    }
+    const payload = { model: model, stream: false, messages: [
+      { role: "system", content: systemPrompt(mode) }, { role: "user", content: message }] };
+    if (model === "gpt-6.3-astra") payload.reasoning_effort = effort;
+    const res = await fetchWithTimeout("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + CONFIG.openaiApiKey },
+      body: JSON.stringify(payload)
+    }, Math.max(CONFIG.timeoutMs, 120000));
+    const data = await res.json().catch(() => ({}));
+    const text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (res.ok && text) return { text: text, source: model + " (your OpenAI key)" };
+    return { error: "OpenAI HTTP " + res.status + " — check OPENAI_API_KEY, billing/credits and model access." };
+  } catch (e) { return { error: "Could not reach OpenAI API: " + e.message }; }
 }
 async function chatWithLocalModel(message, mode, plan) {
   const messages = [
@@ -399,6 +470,11 @@ function offlineBrain(message, mode) {
   const q = String(message || "").toLowerCase();
   const label = "[DARK AI offline demo brain — no local model running. " +
     "Install Ollama and run: ollama pull " + CONFIG.ollamaModel + " for real offline AI.]\n\n";
+  if (/astra|sonnet|gpt-6|claude/.test(q)) return label +
+    "Flagships are Full Paid ($100/month) + your provider key/backend credits — not bundled/offline/unlimited; Demo has no live Astra/Sonnet. " +
+    "GPT-6.3 Astra (gpt-6.3-astra): hardest reasoning/multimodal/persistent, API $8/$40 per 1M. " +
+    "Claude Sonnet 5.6 (claude-sonnet-5-6): fast coding/agents/office, API $2/$10 per 1M. " +
+    "Paid MCP setup: set OPENAI_API_KEY or ANTHROPIC_API_KEY + DARKAI_CLOUD_PROVIDER in client env, restart, then darkai_chat with model/provider.";
   if (/price|pricing|cost|paid|demo|paypal|refund|100/.test(q)) return label + PRICE_TEXT;
   if (/selenium/.test(q)) return label + codeSnippet("selenium");
   if (/katalon|xray|jira/.test(q)) return label + codeSnippet("katalon-xray");
@@ -714,10 +790,14 @@ function writeWorkspaceFile(rel, content) {
 
 /* ---------------- MCP tools ---------------- */
 const TOOLS = [
-  { name: "darkai_chat", description: "[Demo $10/1 day or Paid $100/month] Chat with DARK AI: Paid = local + configured cloud models; Demo = limited local model / labelled offline demo brain. Locked without entitlement.",
+  { name: "darkai_chat", description: "[Demo $10/1 day or Paid $100/month] Chat with DARK AI: Paid = local + flagship cloud (GPT-6.3 Astra via OPENAI_API_KEY / Claude Sonnet 5.6 via ANTHROPIC_API_KEY, provider bills you) or backend credits; Demo = limited local model / labelled offline demo brain, NO live Astra/Sonnet. Locked without entitlement.",
     inputSchema: { type: "object", properties: {
       message: { type: "string", description: "User message" },
-      mode: { type: "string", enum: ["general", "developer", "qa", "business", "career"], default: "general" }
+      mode: { type: "string", enum: ["general", "developer", "qa", "business", "career", "deep-research", "coding-agent", "document-office", "audio-video", "long-task", "qa-testing"], default: "general" },
+      model: { type: "string", enum: ["gpt-6.3-astra", "claude-sonnet-5-6"], description: "Paid flagship model (requires matching provider key in env)" },
+      provider: { type: "string", enum: ["openai", "anthropic"], description: "Paid flagship provider" },
+      reasoningEffort: { type: "string", enum: ["low", "medium", "high", "xhigh", "max"], description: "GPT-6.3 Astra reasoning effort" },
+      persistent: { type: "boolean", description: "GPT-6.3 Astra Persistent/Long Task via Responses API (backend polling for up to 24h jobs)" }
     }, required: ["message"] } },
   { name: "darkai_status", description: "[Diagnostics — available without entitlement] DARK AI MCP status: version, plan (none/demo/paid), expiry, remaining Demo calls, pricing (Demo $10 one-time / 1 day / no refund; Paid $100/month), PayPal payment + manual activation steps, local model runtime.",
     inputSchema: { type: "object", properties: {} } },
@@ -787,7 +867,8 @@ async function statusObject() {
       "(cancel anytime; no refund for the current period unless required by law or the payment provider)\n" +
       "- **Pay:** PayPal to " + PAYPAL_EMAIL + " (note: buyer email, plan, Dark AI username/email), then email " +
       "receipt/screenshot + transaction ID to " + ACTIVATION_EMAIL + " for manual activation after verification (not instant). " +
-      "Download links are sent after payment verification — no public direct download links.",
+      "Download links are sent after payment verification — no public direct download links.\n" +
+      "- **Flagships (Paid + BYOK/backend):** GPT-6.3 Astra (gpt-6.3-astra, $8/$40 per 1M) + Claude Sonnet 5.6 (claude-sonnet-5-6, $2/$10 per 1M); Demo has no live Astra/Sonnet.",
     plan: plan.plan, locked: plan.locked,
     mode: plan.plan === "none" ? "locked-demo-mode" : plan.plan,
     licenseSource: plan.license.source,
@@ -823,6 +904,20 @@ async function statusObject() {
       activeBrain: localLlm.running ? "local-llm:" + CONFIG.localLlmModel
         : ollama.running ? "ollama:" + CONFIG.ollamaModel : "offline-demo-brain"
     },
+    flagshipModels: {
+      note: "Proprietary API models, Paid $100/month + BYOK/backend credits only; not bundled, not offline, not unlimited. Demo: no live Astra/Sonnet.",
+      astra: { name: "GPT-6.3 Astra", model: "gpt-6.3-astra", context: "1.05M (922K in / 128K out)",
+        input: "text/image/audio/video", reasoningEffort: ["low","medium","high","xhigh","max"],
+        persistent: "up to 24h via Responses API/backend", apiPricePer1M: { input: 8, cachedInput: 0.40, output: 40 },
+        bestFor: "hardest reasoning, long tasks, multimodal", keyConfigured: !!CONFIG.openaiApiKey,
+        setup: "Set OPENAI_API_KEY + DARKAI_CLOUD_PROVIDER=openai in MCP client env, restart client" },
+      sonnet: { name: "Claude Sonnet 5.6", model: "claude-sonnet-5-6", context: "1M", output: "128K",
+        thinking: "adaptive, always on", apiPricePer1M: { input: 2, output: 10 },
+        bestFor: "fast coding, agents, document/office", keyConfigured: !!CONFIG.anthropicApiKey,
+        setup: "Set ANTHROPIC_API_KEY + DARKAI_CLOUD_PROVIDER=anthropic in MCP client env, restart client" },
+      costExample: "100K input + 10K output ≈ Astra $1.20, Sonnet $0.30 (paid to provider on BYOK)",
+      configuredProvider: CONFIG.cloudProvider || null, configuredModel: CONFIG.cloudModel || null
+    },
     workspace: CONFIG.workspace || null, allowWrite: CONFIG.allowWrite,
     stateDir: CONFIG.stateDir, memories: state.memories.length,
     localOnlyEndpoints: isLocalUrl(CONFIG.ollamaUrl) && (!CONFIG.localLlmUrl || isLocalUrl(CONFIG.localLlmUrl))
@@ -853,6 +948,15 @@ async function callTool(name, args) {
     case "darkai_chat": {
       if (!args.message) return textResult("message is required", true);
       state.usage.chats += 1; saveState();
+      const flagshipRequested = !!(args.model || args.provider || CONFIG.cloudProvider || CONFIG.cloudModel);
+      if (flagshipRequested && isDemo) {
+        return textResult("## 🔒 Flagship models are Full Paid only\n\nGPT-6.3 Astra and Claude Sonnet 5.6 need Full Paid $100/month + your OPENAI_API_KEY / ANTHROPIC_API_KEY or backend credits. The $10 Demo (1 day, no refund) has no live Astra/Sonnet — offline demo brain / limited local model only.\n\n" + PRICE_TEXT, true);
+      }
+      if (flagshipRequested && !isDemo) {
+        const fr = await chatWithFlagship(String(args.message), args.mode || "general", args);
+        if (fr && fr.text) return textResult(fr.text + "\n\n— via " + fr.source);
+        if (fr && fr.error) return textResult("⚠ " + fr.error, true);
+      }
       const r = await chatWithLocalModel(String(args.message), args.mode || "general", lic.plan);
       const demoTag = isDemo ? "\n\n" + DEMO_WATERMARK : "";
       if (r.text) return textResult(r.text + "\n\n— via " + r.source +

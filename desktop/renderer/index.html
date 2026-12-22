@@ -31,9 +31,13 @@
         <select id="mode" aria-label="Mode">
           <option>General</option><option>Developer</option><option>Website Builder</option>
           <option>Agent Builder</option><option>QA Tester</option><option>Career / Job</option><option>Business</option>
+          <option>Deep Research</option><option>Coding Agent</option><option>Document/Office</option>
+          <option>Audio/Video Understanding</option><option>Long Task (Persistent)</option><option>QA/Testing</option>
         </select>
         <select id="brain" aria-label="AI source">
           <option value="auto">Auto (Demo: limited local model · Premium: offline → cloud)</option>
+          <option value="openai-astra">💎 GPT-6.3 Astra — Paid + OpenAI key/backend</option>
+          <option value="anthropic-sonnet">💎 Claude Sonnet 5.6 — Paid + Anthropic key/backend</option>
           <option value="demo-brain">Offline demo brain (Demo preview)</option>
         </select>
         <button id="exportChat" class="btn small" title="Premium only">Export chat</button>
@@ -147,11 +151,34 @@
         Demo chat only ever calls a localhost model; cloud/BYOK/backend routing is Premium only.</p>
       </div>
       <div class="card">
-        <h3>Cloud AI <span class="pill">Premium</span></h3>
+        <h3>Cloud AI — Flagship one-stop <span class="pill">Premium</span></h3>
+        <p class="hint">💎 <strong>GPT-6.3 Astra</strong> (hardest reasoning, multimodal, persistent long tasks; API $8/$40 per 1M — expensive)
+        + <strong>Claude Sonnet 5.6</strong> (fast coding/agents/office; API $2/$10 per 1M).
+        Proprietary API models: <strong>not bundled, not offline, not unlimited</strong>.
+        Demo has no live Astra/Sonnet. Premium: paste your own provider key below (you pay the provider)
+        or use Dark AI backend credits. Keys stay in your OS keychain on this PC, are sent only to the provider,
+        and are never sent to a Dark AI server or stored in the repo/logs.
+        Dead simple: paste key → model auto-fills → Save settings → Test Connection → chat.</p>
+        <label>Provider preset
+          <select id="providerPreset">
+            <option value="custom">Custom OpenAI-compatible</option>
+            <option value="openai-astra">OpenAI — GPT-6.3 Astra (gpt-6.3-astra)</option>
+            <option value="anthropic-sonnet">Anthropic — Claude Sonnet 5.6 (claude-sonnet-5-6)</option>
+            <option value="backend">Dark AI backend (credits)</option>
+          </select>
+        </label>
+        <label>OpenAI API key (for GPT-6.3 Astra) <input id="byokKey" type="password" autocomplete="off" placeholder="Paste OpenAI key — Astra auto-fills; leave blank to keep saved key"></label>
+        <button id="testOpenAI" class="btn">Test OpenAI Connection</button>
+        <label>Anthropic API key (for Claude Sonnet 5.6) <input id="anthropicKey" type="password" autocomplete="off" placeholder="Paste Anthropic key — Sonnet auto-fills; leave blank to keep saved key"></label>
+        <button id="testAnthropic" class="btn">Test Anthropic Connection</button>
+        <div id="cloudStatus" class="fine" role="status"></div>
+        <label>Astra reasoning effort
+          <select id="reasoningEffort"><option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select>
+        </label>
+        <label><input id="persistentMode" type="checkbox"> Astra Persistent / Long Task (Responses API; backend polling for up to 24h jobs)</label>
         <label>Dark AI server URL (Phase 2 backend) <input id="backendUrl" placeholder="https://api.your-darkai-server.example/v1"></label>
         <label>Dark AI access token <input id="backendToken" type="password" autocomplete="off" placeholder="Leave blank to keep saved token"></label>
         <label>BYOK base URL (OpenAI-compatible) <input id="byokBaseUrl"></label>
-        <label>BYOK API key <input id="byokKey" type="password" autocomplete="off" placeholder="Leave blank to keep saved key"></label>
         <label>Cloud model <input id="model"></label>
         <label>Chat routing (Premium)
           <select id="routing">
@@ -181,7 +208,7 @@
           <ul>
             <li>Valid <strong>1 day only</strong> (24 hours from activation)</li>
             <li><strong>50 total</strong> chats / tool uses in that day</li>
-            <li>Offline demo brain / limited local model</li>
+            <li>Offline demo brain / limited local model (no live GPT-6.3 Astra / Claude Sonnet 5.6)</li>
             <li>Watermarked previews only · 1 template · 5 memory notes</li>
             <li>Use in the app only — no file downloads, full exports, workspace writes, or command runner</li>
             <li>File attach and voice are Premium only</li>
@@ -193,7 +220,7 @@
           <h3>Premium</h3>
           <p class="amount">$100<span>/month</span></p>
           <ul>
-            <li>All tools: offline local model + BYOK/backend cloud AI</li>
+            <li>All tools: offline local model + BYOK/backend cloud AI incl. 💎 GPT-6.3 Astra + Claude Sonnet 5.6 (your key/backend credits; provider usage billed separately, not unlimited)</li>
             <li>All downloads/exports, workspace files, generators</li>
             <li>Allowlisted commands with your approval</li>
             <li>Website / n8n / mobile / QA generation, every template</li>

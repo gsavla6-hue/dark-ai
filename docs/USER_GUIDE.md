@@ -37,7 +37,7 @@
 | **Valid for** | **1 day only** — 24 hours from license issue (activate immediately) | Monthly, renews until cancelled |
 | **Refund** | **No refund** | Cancel anytime; no refund for the current period unless law or the payment provider requires it |
 | **Chat** | Limited usage within the day | Full usage within fair-use / credit limits |
-| **AI models** | Limited demo brain / limited local model use | Live BYOK or backend models + offline local models |
+| **AI models** | Limited demo brain / limited local model use; **no live Astra/Sonnet** | Live BYOK/backend models incl. 💎 GPT-6.3 Astra + Claude Sonnet 5.6 (your key/credits, provider bills you) + offline local models |
 | **Tools** | Try the tools with limits; watermarked website preview | All tools unlocked |
 | **Downloads / exports** | **No file downloads or exports** — in-app use and watermarked previews only | **All downloads and exports unlocked:** desktop `.exe`, MCP `.exe`, website HTML, n8n JSON, mobile starter, QA report, plans and chat export |
 | **Desktop app (.exe)** | **No download** — Demo is web in-app use only | Download from the license server download page with your Paid key, after payment verification |
@@ -208,6 +208,63 @@ Full Paid users may connect their own OpenAI-compatible API key in settings:
 - If you see CORS or endpoint errors, check the base URL, model name, key permissions and provider limits.
 
 ---
+
+
+### 💎 Flagship one-stop models — GPT-6.3 Astra + Claude Sonnet 5.6 (Paid)
+
+Dark AI is a one-stop machine because it routes each job to the right brain:
+
+| Job | Recommended brain |
+|---|---|
+| Deep Research, hardest reasoning, Audio/Video Understanding, Long Task (Persistent) | **GPT-6.3 Astra** (`gpt-6.3-astra`) — 1.05M context (922K in / 128K out), text/image/audio/video, reasoning effort low/medium/high/xhigh/max, persistent mode up to 24h via Responses API/backend |
+| Coding Agent, Document/Office, QA/Testing, fast agents | **Claude Sonnet 5.6** (`claude-sonnet-5-6`) — 1M context, 128K output, adaptive thinking always on |
+| Private/offline everyday work | Local Ollama / LM Studio / llama.cpp (desktop/MCP) |
+
+**Honest pricing:** Astra and Sonnet are proprietary API models. They are
+**not bundled in the exe, not offline and not unlimited**, and Dark AI does
+not own them. **Demo ($10 / 1 day / no refund) has no live Astra/Sonnet.**
+**Paid ($100/month)** unlocks them only via **your own provider key (BYOK —
+the provider bills you directly)** or **Dark AI backend credits** (Phase 2,
+credit-capped, e.g. 2,000 credits/month — never unlimited).
+
+API prices per 1M tokens: Astra **$8 input / $0.40 cached / $40 output**
+(long-context rates higher — Astra is expensive, use high/max reasoning and
+persistent mode only when the job needs it); Sonnet **$2 input / $10 output**.
+Example: 100K input + 10K output ≈ **Astra $1.20**, **Sonnet $0.30**.
+Data you send to Astra/Sonnet goes to OpenAI/Anthropic under their terms —
+do not send secrets or private files you would not send to that provider.
+
+### Dead-simple API integration (Paid buyers)
+
+1. Create your own key + add billing/credits:
+   - OpenAI: platform.openai.com → API keys → create key; add billing and set a usage limit.
+   - Anthropic: console.anthropic.com → API keys → create key; add credits/billing.
+2. Paste the key in Dark AI Settings — the flagship model auto-fills
+   (OpenAI key → GPT-6.3 Astra; Anthropic key → Claude Sonnet 5.6).
+3. Save settings → **Test Connection** → start chatting. Choose reasoning
+   effort for Astra; tick Persistent only for long tasks (Responses API;
+   up-to-24h jobs need backend polling to deliver the final result).
+4. Keys are stored only on your device (desktop: OS keychain; web: this
+   browser), sent only to that provider, and never sent to a Dark AI server,
+   put in the repo, or logged. Never share your key in chat/email.
+   Web browser-direct calls can expose the key in the browser and may hit
+   CORS (especially Anthropic) — desktop app or Dark AI backend is preferred.
+
+**Web app:** Model Router → Provider preset → paste key → Save → tick BYOK.
+Browser-direct keys live in this browser and Anthropic may block CORS —
+prefer desktop/backend. **Desktop:** Settings → paste OpenAI/Anthropic key
+(model auto-fills) → Save → Test Connection → pick Astra/Sonnet in the chat
+brain selector. **MCP:** set `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` +
+`DARKAI_CLOUD_PROVIDER` in the client env, restart the client, then
+`darkai_chat` with `model`/`provider`.
+
+**Cost warning:** Sonnet is the everyday value pick. Astra at $8/$40 per 1M
+can burn credits fast on long context, max reasoning or persistent tasks —
+set provider usage limits/alerts, start with medium effort, and check
+`darkai_status`/provider dashboard for usage. Backend credits are capped
+(Phase 2 plan: 2,000 credits/month); when credits end, flagship pauses
+until renewal/top-up or you switch to BYOK/local.
+
 
 ## 6. Using the Windows Desktop App (.exe)
 

@@ -33,7 +33,7 @@
     <li><strong>Web Builder</strong><span>Watermarked preview in Demo; HTML download Paid only</span></li>
     <li><strong>Code Engine</strong><span>Snippets incl. Selenium / Katalon / Xray</span></li>
     <li><strong>Agent Hub</strong><span>Preview in Demo; n8n JSON download Paid only</span></li>
-    <li><strong>Model Router</strong><span>47-model catalog, BYOK access</span></li>
+    <li><strong>Model Router</strong><span>49-model catalog incl. GPT-6.3 Astra + Claude Sonnet 5.6 (Paid BYOK/backend)</span></li>
     <li><strong>Demo Brain</strong><span>Included in Demo ($10 / 1 day)</span></li>
     <li><strong>Voice</strong><span>Speak replies, dictate input*</span></li>
   </ul>
@@ -55,6 +55,8 @@
     <select id="modeSelect">
       <option>General</option><option>Developer</option><option>Website Builder</option>
       <option>Agent Builder</option><option>QA Tester</option><option>Career/Job</option><option>Business</option>
+      <option>Deep Research</option><option>Coding Agent</option><option>Document/Office</option>
+      <option>Audio/Video Understanding</option><option>Long Task (Persistent)</option><option>QA/Testing</option>
     </select>
     <label for="quickModel">Model</label>
     <select id="quickModel"></select>
@@ -111,6 +113,7 @@
       <li>5 memory notes, 1 template, model catalog</li></ul></article>
     <article class="price"><h3>🔑 Needs your API key (Paid)</h3><ul>
       <li>Live chat with GPT / Claude / Gemini / LLaMA etc. via BYOK</li>
+      <li><strong>Flagships:</strong> GPT-6.3 Astra (hardest reasoning, multimodal, persistent long tasks) + Claude Sonnet 5.6 (fast coding/agents/office) — Paid + your provider key or backend credits; provider usage billed separately, never unlimited</li>
       <li>File-aware answers from your chosen model</li></ul></article>
     <article class="price"><h3>☁️ Needs DARK AI backend (roadmap)</h3><ul>
       <li>Browser/computer control, long-running jobs</li>
@@ -127,10 +130,41 @@
   GPT-4o-mini, Gemini and LLaMA — in Demo they run on the offline demo brain / limited local model.
   Live model chat (BYOK with <em>your</em> provider key) is Paid-only; this static page does not host models.
   Catalog viewing stays visible before activation.</p>
+  <p class="hint">💎 <strong>Flagship one-stop models (Paid only):</strong>
+  <strong>GPT-6.3 Astra</strong> (<code>gpt-6.3-astra</code>) — 1.05M context, text/image/audio/video,
+  reasoning low/medium/high/xhigh/max, persistent mode up to 24h via Responses API/backend;
+  API $8 input / $0.40 cached / $40 output per 1M tokens (expensive — use credits/BYOK carefully).
+  <strong>Claude Sonnet 5.6</strong> (<code>claude-sonnet-5-6</code>) — 1M context, 128K output,
+  adaptive thinking always on; API $2 input / $10 output per 1M tokens.
+  These proprietary models are <strong>not bundled, not offline and not unlimited</strong>:
+  Demo ($10/1 day) has no live Astra/Sonnet; Paid ($100/month) unlocks them via your own
+  OpenAI/Anthropic key (you pay the provider) or DARK AI backend credits.
+  Example: 100K input + 10K output ≈ Astra $1.20, Sonnet $0.30.
+  One-stop modes: Deep Research / Long Task / Audio-Video → Astra; Coding Agent / Document-Office / QA → Sonnet; private offline → local Ollama (desktop/MCP).</p>
 
   <form id="settingsForm" class="grid">
     <div>
-      <label for="baseUrl">OpenAI-compatible base URL</label>
+      <label for="providerPreset">Provider preset (Paid flagship)</label>
+      <select id="providerPreset">
+        <option value="custom">Custom OpenAI-compatible</option>
+        <option value="openai-astra">OpenAI — GPT-6.3 Astra (gpt-6.3-astra)</option>
+        <option value="anthropic-sonnet">Anthropic — Claude Sonnet 5.6 (claude-sonnet-5-6)</option>
+        <option value="backend">DARK AI backend (credits, Phase 2)</option>
+      </select>
+    </div>
+    <div>
+      <label for="reasoningEffort">Astra reasoning effort</label>
+      <select id="reasoningEffort">
+        <option>low</option><option selected>medium</option><option>high</option>
+        <option>xhigh</option><option>max</option>
+      </select>
+    </div>
+    <div class="check">
+      <input id="persistentMode" type="checkbox">
+      <label for="persistentMode">Astra Persistent / Long Task (Responses API — backend polling for up to 24h jobs)</label>
+    </div>
+    <div>
+      <label for="baseUrl">Base URL (OpenAI-compatible or Anthropic)</label>
       <input id="baseUrl" type="url" value="https://api.openai.com/v1" autocomplete="off">
     </div>
     <div>
@@ -153,6 +187,7 @@
       <button class="btn ghost" type="button" id="clearKeyBtn">Clear key</button>
     </div>
     <p class="status" id="settingsStatus" role="status"></p>
+    <p class="fine">⚠ Web BYOK security: your key is stored only in this browser and sent only to the provider you configure, but browser-direct calls expose it to this page/browser and may fail CORS (especially Anthropic). Prefer the desktop app (OS keychain) or DARK AI backend credits. Never paste a key on a shared computer or share it in chat/email.</p>
   </form>
 
   <div class="row wrap">
@@ -259,7 +294,7 @@
         <li>Offline demo brain / limited local model</li>
         <li><strong>Use in app only</strong> — watermarked preview, <strong>no full file downloads</strong> (website, n8n, mobile, QA, plan, chat export, template copy)</li>
         <li>5 memory notes, 1 template, Demo models in catalog</li>
-        <li>No live models, voice, file attach or full exports</li>
+        <li>No live models (incl. no live GPT-6.3 Astra / Claude Sonnet 5.6), voice, file attach or full exports</li>
         <li><strong>No refund</strong> — please be sure before paying</li>
       </ul>
       <p class="fine">Must pay before using the Demo. Activation is manual after payment verification (not instant). No download links before payment.</p>
@@ -269,7 +304,8 @@
       <p class="amount">$100<span>/month</span></p>
       <ul>
         <li><strong>The full engine/tools</strong></li>
-        <li>Unlimited chat UI + live models via your key (47-model catalog)</li>
+        <li>Chat UI + live models via your key/backend credits (49-model catalog)</li>
+        <li>💎 Flagships unlocked: <strong>GPT-6.3 Astra</strong> + <strong>Claude Sonnet 5.6</strong> via BYOK (provider bills you) or backend credits — not unlimited, Astra usage is expensive</li>
         <li>In-chat artifacts + <strong>all downloads/exports</strong> (website, n8n, mobile, QA, plan, chat, templates), no watermark</li>
         <li>Download links are sent after payment verification</li>
         <li>Files, unlimited memory, planner, voice, all templates</li>

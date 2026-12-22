@@ -332,3 +332,64 @@ previews, no downloads/file writes, 5-note memory cap, 50-call limit, 24-hour ex
 cap, expired Demo locked), Paid entitlement (full downloads/exports, file writes,
 unlimited calls/memory), calculator safety, workspace traversal rules,
 prompts, resources and error handling.
+
+## 💎 Flagship one-stop models — GPT-6.3 Astra + Claude Sonnet 5.6 (Paid)
+
+Dark AI is a one-stop machine because it routes each job to the right brain:
+
+| Job | Recommended brain |
+|---|---|
+| Deep Research, hardest reasoning, Audio/Video Understanding, Long Task (Persistent) | **GPT-6.3 Astra** (`gpt-6.3-astra`) — 1.05M context (922K in / 128K out), text/image/audio/video, reasoning effort low/medium/high/xhigh/max, persistent mode up to 24h via Responses API/backend |
+| Coding Agent, Document/Office, QA/Testing, fast agents | **Claude Sonnet 5.6** (`claude-sonnet-5-6`) — 1M context, 128K output, adaptive thinking always on |
+| Private/offline everyday work | Local Ollama / LM Studio / llama.cpp (desktop/MCP) |
+
+**Honest pricing:** Astra and Sonnet are proprietary API models. They are
+**not bundled in the exe, not offline and not unlimited**, and Dark AI does
+not own them. **Demo ($10 / 1 day / no refund) has no live Astra/Sonnet.**
+**Paid ($100/month)** unlocks them only via **your own provider key (BYOK —
+the provider bills you directly)** or **Dark AI backend credits** (Phase 2,
+credit-capped, e.g. 2,000 credits/month — never unlimited).
+
+API prices per 1M tokens: Astra **$8 input / $0.40 cached / $40 output**
+(long-context rates higher — Astra is expensive, use high/max reasoning and
+persistent mode only when the job needs it); Sonnet **$2 input / $10 output**.
+Example: 100K input + 10K output ≈ **Astra $1.20**, **Sonnet $0.30**.
+Data you send to Astra/Sonnet goes to OpenAI/Anthropic under their terms —
+do not send secrets or private files you would not send to that provider.
+
+### Dead-simple API integration (Paid buyers)
+
+1. Create your own key + add billing/credits:
+   - OpenAI: platform.openai.com → API keys → create key; add billing and set a usage limit.
+   - Anthropic: console.anthropic.com → API keys → create key; add credits/billing.
+2. Paste the key in Dark AI Settings — the flagship model auto-fills
+   (OpenAI key → GPT-6.3 Astra; Anthropic key → Claude Sonnet 5.6).
+3. Save settings → **Test Connection** → start chatting. Choose reasoning
+   effort for Astra; tick Persistent only for long tasks (Responses API;
+   up-to-24h jobs need backend polling to deliver the final result).
+4. Keys are stored only on your device (desktop: OS keychain; web: this
+   browser), sent only to that provider, and never sent to a Dark AI server,
+   put in the repo, or logged. Never share your key in chat/email.
+   Web browser-direct calls can expose the key in the browser and may hit
+   CORS (especially Anthropic) — desktop app or Dark AI backend is preferred.
+
+### MCP flagship env (Paid)
+
+Add to the MCP client `env` (keys stay in your client config on your PC,
+sent only to the provider, never logged by this server):
+
+```json
+"env": {
+  "OPENAI_API_KEY": "YOUR_OPENAI_API_KEY",
+  "ANTHROPIC_API_KEY": "YOUR_ANTHROPIC_API_KEY",
+  "DARKAI_CLOUD_PROVIDER": "anthropic",
+  "DARKAI_CLOUD_MODEL": "claude-sonnet-5-6",
+  "DARKAI_REASONING_EFFORT": "medium"
+}
+```
+
+Use only the provider you pay for (delete the other key). Then call
+`darkai_chat` with `model`/`provider` (and `reasoningEffort`/`persistent`
+for Astra), or rely on the env defaults. `darkai_status` shows flagship
+specs and whether each key is configured (never the key itself).
+Demo entitlement: flagship chat is locked with an upgrade message.

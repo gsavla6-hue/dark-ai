@@ -97,11 +97,13 @@ function applyState(s) {
   $("workspacePath").textContent = s.workspacePath || "No folder chosen";
   $("memoryList").textContent = (s.memory.length ? s.memory.map((m, i) => (i + 1) + ". " + m).join("\n") : "No memory notes yet.") +
     (s.plan === "demo" ? "\nDemo memory: " + s.memory.length + "/" + s.demoMemoryLimit + " notes." : "");
-  for (const k of ["backendUrl", "byokBaseUrl", "model", "ollamaUrl", "ollamaModel", "localLlmUrl", "localLlmModel", "routing"]) {
+  for (const k of ["backendUrl", "byokBaseUrl", "model", "providerPreset", "reasoningEffort", "ollamaUrl", "ollamaModel", "localLlmUrl", "localLlmModel", "routing"]) {
     if ($(k)) $(k).value = s.settings[k] || "";
   }
+  if ($("persistentMode")) $("persistentMode").checked = !!s.settings.persistentMode;
   $("secretInfo").textContent =
-    (s.hasByokKey ? "BYOK key saved. " : "No BYOK key saved. ") +
+    (s.hasByokKey ? "OpenAI key saved. " : "No OpenAI key saved. ") +
+    (s.hasAnthropicKey ? "Anthropic key saved. " : "No Anthropic key saved. ") +
     (s.hasBackendToken ? "Backend token saved. " : "") +
     (s.secretsEncrypted ? "Secrets encrypted by your OS keychain." : "⚠ OS encryption unavailable on this machine — saved keys are stored locally unencrypted.");
 }
@@ -122,6 +124,8 @@ function demoBrain(q) {
     return "QA checklist: smoke, login, forms, payments, mobile layout, performance, accessibility, error states. Premium generates a scored Markdown report into your workspace.";
   if (/dubai|job|career|resume|cv/.test(s))
     return "Dubai job plan: 1) Target QA/AI roles 2) Tailor CV with Selenium/Katalon/AI projects incl. Dark AI 3) Apply daily on Bayt/GulfTalent/LinkedIn 4) Track replies 5) Interview prep. Premium Career mode builds the full tracker + cover letters.";
+  if (/astra|sonnet|gpt-6|claude/.test(s))
+    return "Flagships are Premium ($100/month) + your own provider key or backend credits — not bundled/offline/unlimited, and Demo has no live Astra/Sonnet. GPT-6.3 Astra: hardest reasoning/multimodal/persistent, API $8/$40 per 1M (expensive). Claude Sonnet 5.6: fast coding/agents/office, API $2/$10 per 1M. Premium setup: Settings → paste OpenAI or Anthropic key → model auto-fills → Save → Test Connection.";
   if (/mcp|offline|ollama|local model/.test(s))
     return "Dark AI works offline with a local model: install Ollama, run `ollama pull llama3.1`, then Settings → Offline AI → Test connection. The darkai-mcp server exe exposes Dark AI tools to Claude Desktop/Cursor using that same local model. Premium unlocks full local-model chat in this app; the Demo is limited local model / demo brain only.";
   if (/remember/.test(s)) return "Use Tools → Memory to save notes (Demo: 5 notes, Premium: unlimited). Premium AI uses your memory in every chat.";
@@ -189,7 +193,13 @@ async function send() {
     applyState(await api.getState());
     return;
   }
-  const useBrain = $("brain").value === "demo-brain";
+  const brainSel = $("brain").value;
+  if ((brainSel === "openai-astra" || brainSel === "anthropic-sonnet") && plan() !== "paid") {
+    addBubble("assistant", "🔒 " + (brainSel === "openai-astra" ? "GPT-6.3 Astra" : "Claude Sonnet 5.6") +
+      " is Premium only ($100/month) + your provider key/backend credits. Demo ($10/1 day) has no live Astra/Sonnet. " + LOCK_TEXT, "Locked flagship");
+    return;
+  }
+  const useBrain = brainSel === "demo-brain";
   if (useBrain) {
     if (plan() === "demo") {
       const r = await api.consumeDemoUse("chat");
@@ -208,12 +218,18 @@ async function send() {
      refuses BYOK/backend/cloud); Premium = full routing. */
   const mode = $("mode").value;
   const system = "You are DARK AI, a premium AI agent by Gaurav Savla. Mode: " + mode +
-    ". Be direct, practical and complete. You can generate websites, n8n agents, mobile apps, QA reports, code and plans." +
+    ". Be direct, practical and complete. You can generate websites, n8n agents, mobile apps, QA reports, code and plans. " +
+    "Mode routing: Deep Research/Long Task/Audio-Video = GPT-6.3 Astra (Paid); Coding Agent/Document-Office/QA-Testing = Claude Sonnet 5.6 (Paid); private offline = local Ollama." +
     (state.memory.length ? "\nUser memory notes:\n- " + state.memory.join("\n- ") : "") +
     (plan() === "paid" && attachedText ? "\nAttached file (" + attachedName + "):\n" + attachedText.slice(0, 30000) : "");
   const history = currentChat().messages.slice(-20).map(m => ({ role: m.role, content: m.content }));
   streamText = ""; streamBubble = addBubble("assistant", "⏳ Dark AI is thinking…", null, false);
-  const r = await api.sendChat({ streamId: "s1", messages: [{ role: "system", content: system }].concat(history) });
+  const r = await api.sendChat({ streamId: "s1",
+    providerPreset: brainSel === "openai-astra" || brainSel === "anthropic-sonnet" ? brainSel : undefined,
+    model: brainSel === "openai-astra" ? "gpt-6.3-astra" : brainSel === "anthropic-sonnet" ? "claude-sonnet-5-6" : undefined,
+    reasoningEffort: $("reasoningEffort") ? $("reasoningEffort").value : undefined,
+    persistentMode: $("persistentMode") ? $("persistentMode").checked : undefined,
+    messages: [{ role: "system", content: system }].concat(history) });
   streamBubble.remove(); streamBubble = null;
   if (r.state) applyState(r.state);
   if (r.ok) {
@@ -313,7 +329,9 @@ const MCP_CONFIG = JSON.stringify({
     "dark-ai": {
       command: "C:\\Program Files\\DARK AI\\darkai-mcp.exe",
       args: [],
-      env: { DARKAI_OLLAMA_URL: "http://127.0.0.1:11434", DARKAI_OLLAMA_MODEL: "llama3.1" }
+      env: { DARKAI_OLLAMA_URL: "http://127.0.0.1:11434", DARKAI_OLLAMA_MODEL: "llama3.1",
+        OPENAI_API_KEY: "YOUR_OPENAI_API_KEY", ANTHROPIC_API_KEY: "YOUR_ANTHROPIC_API_KEY",
+        DARKAI_CLOUD_PROVIDER: "anthropic", DARKAI_CLOUD_MODEL: "claude-sonnet-5-6" }
     }
   }
 }, null, 2);
@@ -327,15 +345,31 @@ $("copyMcp").onclick = async () => {
 $("saveSettings").onclick = async () => {
   const r = await api.saveSettings({
     backendUrl: $("backendUrl").value, backendToken: $("backendToken").value,
-    byokBaseUrl: $("byokBaseUrl").value, byokKey: $("byokKey").value, model: $("model").value,
+    byokBaseUrl: $("byokBaseUrl").value, byokKey: $("byokKey").value, anthropicKey: $("anthropicKey").value,
+    model: $("model").value, providerPreset: $("providerPreset").value,
+    reasoningEffort: $("reasoningEffort").value, persistentMode: $("persistentMode").checked,
     ollamaUrl: $("ollamaUrl").value, ollamaModel: $("ollamaModel").value,
     localLlmUrl: $("localLlmUrl").value, localLlmModel: $("localLlmModel").value,
     routing: $("routing").value
   });
-  $("byokKey").value = ""; $("backendToken").value = "";
+  $("byokKey").value = ""; $("anthropicKey").value = ""; $("backendToken").value = "";
   if (r.state) applyState(r.state);
   $("settingsStatus").textContent = "Saved.";
 };
+function applyPreset(preset) {
+  $("providerPreset").value = preset;
+  if (preset === "openai-astra") { $("byokBaseUrl").value = "https://api.openai.com/v1"; $("model").value = "gpt-6.3-astra";
+    $("cloudStatus").textContent = "GPT-6.3 Astra auto-filled. Paste OpenAI key → Save settings → Test OpenAI Connection. Astra API usage is expensive ($8/$40 per 1M), billed by OpenAI to you."; }
+  if (preset === "anthropic-sonnet") { $("model").value = "claude-sonnet-5-6";
+    $("cloudStatus").textContent = "Claude Sonnet 5.6 auto-filled. Paste Anthropic key → Save settings → Test Anthropic Connection. API $2/$10 per 1M, billed by Anthropic to you."; }
+}
+$("providerPreset").onchange = () => applyPreset($("providerPreset").value);
+$("byokKey").addEventListener("input", () => { if ($("byokKey").value.trim().length > 10) applyPreset("openai-astra"); });
+$("anthropicKey").addEventListener("input", () => { if ($("anthropicKey").value.trim().length > 10) applyPreset("anthropic-sonnet"); });
+$("testOpenAI").onclick = async () => { await $("saveSettings").onclick();
+  const r = await api.testCloud("openai"); $("cloudStatus").textContent = (r.ok ? "" : "⚠ ") + (r.message || r.error); };
+$("testAnthropic").onclick = async () => { await $("saveSettings").onclick();
+  const r = await api.testCloud("anthropic"); $("cloudStatus").textContent = (r.ok ? "" : "⚠ ") + (r.message || r.error); };
 $("clearSecrets").onclick = async () => { const r = await api.clearSecrets(); if (r.state) applyState(r.state); $("settingsStatus").textContent = "Saved keys cleared."; };
 $("testOllama").onclick = async () => {
   await $("saveSettings").onclick();

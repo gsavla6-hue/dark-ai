@@ -91,3 +91,43 @@ against the license server:
   chat/tool/model call; the static front-end gate is only a UI label until
   then. In the static MVP `LICENSE_VALIDATE_URL` is empty, so customer codes
   are not validated or granted in the browser.
+
+## 💎 Flagship one-stop models — GPT-6.3 Astra + Claude Sonnet 5.6 (Paid)
+
+Dark AI is a one-stop machine because it routes each job to the right brain:
+
+| Job | Recommended brain |
+|---|---|
+| Deep Research, hardest reasoning, Audio/Video Understanding, Long Task (Persistent) | **GPT-6.3 Astra** (`gpt-6.3-astra`) — 1.05M context (922K in / 128K out), text/image/audio/video, reasoning effort low/medium/high/xhigh/max, persistent mode up to 24h via Responses API/backend |
+| Coding Agent, Document/Office, QA/Testing, fast agents | **Claude Sonnet 5.6** (`claude-sonnet-5-6`) — 1M context, 128K output, adaptive thinking always on |
+| Private/offline everyday work | Local Ollama / LM Studio / llama.cpp (desktop/MCP) |
+
+**Honest pricing:** Astra and Sonnet are proprietary API models. They are
+**not bundled in the exe, not offline and not unlimited**, and Dark AI does
+not own them. **Demo ($10 / 1 day / no refund) has no live Astra/Sonnet.**
+**Paid ($100/month)** unlocks them only via **your own provider key (BYOK —
+the provider bills you directly)** or **Dark AI backend credits** (Phase 2,
+credit-capped, e.g. 2,000 credits/month — never unlimited).
+
+API prices per 1M tokens: Astra **$8 input / $0.40 cached / $40 output**
+(long-context rates higher — Astra is expensive, use high/max reasoning and
+persistent mode only when the job needs it); Sonnet **$2 input / $10 output**.
+Example: 100K input + 10K output ≈ **Astra $1.20**, **Sonnet $0.30**.
+Data you send to Astra/Sonnet goes to OpenAI/Anthropic under their terms —
+do not send secrets or private files you would not send to that provider.
+
+### Dead-simple API integration (Paid buyers)
+
+1. Create your own key + add billing/credits:
+   - OpenAI: platform.openai.com → API keys → create key; add billing and set a usage limit.
+   - Anthropic: console.anthropic.com → API keys → create key; add credits/billing.
+2. Paste the key in Dark AI Settings — the flagship model auto-fills
+   (OpenAI key → GPT-6.3 Astra; Anthropic key → Claude Sonnet 5.6).
+3. Save settings → **Test Connection** → start chatting. Choose reasoning
+   effort for Astra; tick Persistent only for long tasks (Responses API;
+   up-to-24h jobs need backend polling to deliver the final result).
+4. Keys are stored only on your device (desktop: OS keychain; web: this
+   browser), sent only to that provider, and never sent to a Dark AI server,
+   put in the repo, or logged. Never share your key in chat/email.
+   Web browser-direct calls can expose the key in the browser and may hit
+   CORS (especially Anthropic) — desktop app or Dark AI backend is preferred.
