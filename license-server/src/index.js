@@ -102,6 +102,38 @@ function verifyToken(secret, prefix, token) {
 function emailHash(email) {
   return crypto.createHash("sha256").update(String(email).trim().toLowerCase()).digest("hex").slice(0, 32);
 }
+/* Password hashing: scrypt (memory-hard KDF) + random per-user salt.
+   A 32-bit hash would be trivially crackable; scrypt N=16384,r=8,p=1
+   with a 16-byte salt and 64-byte output is the secure standard here.
+   Plaintext passwords are never stored, logged or returned. */
+const util = require("node:util");
+const scryptAsync = util.promisify(crypto.scrypt);
+const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64, maxmem: 64 * 1024 * 1024 };
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const hash = await scryptAsync(String(password), salt, SCRYPT.keylen,
+    { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, maxmem: SCRYPT.maxmem });
+  return ["scrypt", SCRYPT.N, SCRYPT.r, SCRYPT.p,
+    salt.toString("base64"), Buffer.from(hash).toString("base64")].join("$");
+}
+async function verifyPassword(password, stored) {
+  try {
+    const parts = String(stored || "").split("$");
+    if (parts.length !== 6 || parts[0] !== "scrypt") return false;
+    const N = Number(parts[1]), r = Number(parts[2]), p = Number(parts[3]);
+    const salt = Buffer.from(parts[4], "base64");
+    const expected = Buffer.from(parts[5], "base64");
+    if (!N || !r || !p || !salt.length || !expected.length) return false;
+    const hash = Buffer.from(await scryptAsync(String(password), salt, expected.length,
+      { N, r, p, maxmem: SCRYPT.maxmem }));
+    return hash.length === expected.length && crypto.timingSafeEqual(hash, expected);
+  } catch { return false; }
+}
+function maskEmail(email) {
+  const [user, domain] = String(email || "").split("@");
+  if (!user || !domain) return "***";
+  return user.slice(0, 1) + "***@" + domain;
+}
 function timingSafeStringEqual(a, b) {
   const ha = crypto.createHash("sha256").update(String(a || "")).digest();
   const hb = crypto.createHash("sha256").update(String(b || "")).digest();
@@ -115,10 +147,11 @@ function loadStore(dataFile) {
     const data = JSON.parse(raw);
     if (data && Array.isArray(data.licenses)) {
       if (!data.meta || typeof data.meta !== "object") data.meta = { downloadTokensIssued: 0, lastDownloadAt: null };
+      if (!Array.isArray(data.accounts)) data.accounts = [];
       return data;
     }
   } catch { /* missing/corrupt -> start empty; signed keys still validate */ }
-  return { licenses: [], meta: { downloadTokensIssued: 0, lastDownloadAt: null } };
+  return { licenses: [], accounts: [], meta: { downloadTokensIssued: 0, lastDownloadAt: null } };
 }
 function saveStore(dataFile, store) {
   fs.mkdirSync(path.dirname(dataFile), { recursive: true });
@@ -221,7 +254,7 @@ function activationEmail(cfg, record, licenseKey) {
          : "Paid includes all downloads and exports.",
     "",
     "Activate:",
-    "1. Web: open https://gsavla6-hue.github.io/dark-ai , go to Activate paid access, paste the license key.",
+    "1. Web: open https://gsavla6-hue.github.io/dark-ai/login.html , choose Demo/Premium, create your account with this email + a password + the license key below. Next time just login with email + password. (Or paste the key under Activate on the main site.)",
     "2. Desktop app: Settings -> Dark AI server URL = " + (cfg.publicBaseUrl || "<license-server-url>") +
       ", then License / Activation -> paste the key.",
     "3. MCP server: set DARKAI_LICENSE_SERVER_URL=" + (cfg.publicBaseUrl || "<license-server-url>") +
@@ -251,6 +284,7 @@ function adminStats(cfg, store) {
     .concat(store.meta && store.meta.lastDownloadAt ? [store.meta.lastDownloadAt] : []).sort();
   return {
     totalLicenses: store.licenses.length,
+    totalAccounts: Array.isArray(store.accounts) ? store.accounts.length : 0,
     demo: count((l) => l.plan === "demo"),
     paid: count((l) => l.plan === "paid"),
     active: count((l) => licenseStatus(cfg, l) === "active"),
@@ -292,14 +326,14 @@ function createServer(cfg) {
   const store = loadStore(cfg.dataFile);
   const buckets = new Map(); // ip+route -> [timestamps]
 
-  function rateLimited(req, route) {
+  function rateLimited(req, route, limit) {
     const ip = (req.socket && req.socket.remoteAddress) || "unknown";
     const key = ip + "|" + route;
     const now = cfg.now();
     const hits = (buckets.get(key) || []).filter((t) => now - t < 60000);
     hits.push(now);
     buckets.set(key, hits);
-    return hits.length > cfg.rateLimitPerMinute;
+    return hits.length > (limit || cfg.rateLimitPerMinute);
   }
   function send(res, status, body, headers) {
     const data = typeof body === "string" ? body : JSON.stringify(body);
@@ -491,6 +525,91 @@ function createServer(cfg) {
         return serveDownload(req, res, file, payload);
       }
 
+      /* User accounts: register once with activation key, then login
+         with email+password. Password stored only as scrypt hash+salt.
+         Login returns a FRESH signed session key (same plan/expiry/jti
+         as the linked license, so revocation still applies) — the
+         original activation key is never stored or returned. */
+      if (req.method === "POST" && (route === "/auth/register" || route === "/auth/login")) {
+        if (rateLimited(req, route, Math.min(cfg.rateLimitPerMinute, 20))) {
+          return send(res, 429, { valid: false, error: "Too many attempts. Try again in a minute." });
+        }
+        if (!Array.isArray(store.accounts)) store.accounts = [];
+        const body = await readBody(req);
+        const email = String(body.email || "").trim().toLowerCase();
+        const password = String(body.password || "");
+        const sessionFor = (account) => {
+          const payload = { sub: emailHash(account.email), plan: account.plan,
+            iat: cfg.now(), exp: account.licenseExp, jti: account.licenseJti,
+            maxUses: account.maxUses, typ: "session" };
+          return { valid: true, plan: account.plan,
+            licenseKey: signToken(cfg.licenseSecret, "DARKAI", payload),
+            expiresAt: new Date(account.licenseExp).toISOString(),
+            maxUses: account.maxUses, emailMasked: maskEmail(account.email) };
+        };
+        if (route === "/auth/register") {
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+            return send(res, 400, { valid: false, error: "A valid email is required." });
+          }
+          if (password.length < 8) {
+            return send(res, 400, { valid: false, error: "Password must be at least 8 characters." });
+          }
+          const key = keyFrom(body);
+          const lic = checkLicense(cfg, store, key);
+          if (!lic.valid) return send(res, 401, { valid: false, plan: lic.plan, code: lic.code,
+            error: lic.error || "Invalid or expired activation key." });
+          const payload = verifyToken(cfg.licenseSecret, "DARKAI", key);
+          if (!payload || payload.admin === true) {
+            return send(res, 400, { valid: false, error: "Use a Demo/Premium activation key, not an admin key." });
+          }
+          if (payload.sub !== emailHash(email)) {
+            return send(res, 400, { valid: false,
+              error: "This activation key was issued for a different email. Register with the email used at purchase." });
+          }
+          if (store.accounts.some((a) => a.email === email)) {
+            return send(res, 409, { valid: false, error: "An account already exists for this email. Please login instead." });
+          }
+          if (store.accounts.some((a) => a.licenseJti === lic.jti)) {
+            return send(res, 409, { valid: false, error: "This activation key is already linked to an account. Please login." });
+          }
+          const account = {
+            id: crypto.randomUUID(), email, subjectHash: emailHash(email),
+            passwordHash: await hashPassword(password),
+            licenseJti: lic.jti, plan: lic.plan, licenseExp: lic.exp,
+            maxUses: lic.maxUses, createdAt: new Date(cfg.now()).toISOString(),
+            lastLoginAt: new Date(cfg.now()).toISOString()
+          };
+          store.accounts.push(account);
+          saveStore(cfg.dataFile, store);
+          return send(res, 201, sessionFor(account));
+        }
+        /* login: generic 401 for unknown email / wrong password, with a
+           dummy scrypt verify so timing does not reveal which. */
+        const account = store.accounts.find((a) => a.email === email);
+        const passOk = account
+          ? await verifyPassword(password, account.passwordHash)
+          : await verifyPassword(password,
+              "scrypt$16384$8$1$" + Buffer.alloc(16).toString("base64") + "$" +
+              Buffer.alloc(64).toString("base64"));
+        if (!account || !passOk) {
+          return send(res, 401, { valid: false, error: "Invalid email or password." });
+        }
+        const record = store.licenses.find((l) => l.jti === account.licenseJti);
+        if (record && record.revoked) {
+          return send(res, 403, { valid: false, plan: account.plan, code: "revoked",
+            error: "This license has been revoked. Contact " + SUPPORT_EMAIL + "." });
+        }
+        if (cfg.now() >= account.licenseExp) {
+          return send(res, 401, { valid: false, plan: account.plan, code: "expired",
+            error: account.plan === "demo"
+              ? "Demo expired (1 day only, no refund). Buy a new Demo or Paid $100/month via PayPal to " + PAYPAL_EMAIL + ", receipt to " + SUPPORT_EMAIL + "."
+              : "Paid license expired. Renew ($100/month) via PayPal to " + PAYPAL_EMAIL + ", receipt to " + SUPPORT_EMAIL + "." });
+        }
+        account.lastLoginAt = new Date(cfg.now()).toISOString();
+        try { saveStore(cfg.dataFile, store); } catch { /* non-blocking */ }
+        return send(res, 200, sessionFor(account));
+      }
+
       /* Owner admin login: username/password checked server-side against
          ADMIN_USERNAME / ADMIN_PASSWORD env vars (password is a Render
          secret, never in code). Fail closed when ADMIN_PASSWORD is unset.
@@ -563,7 +682,7 @@ function createServer(cfg) {
         return send(res, 404, { error: "Unknown admin route." });
       }
 
-      return send(res, 404, { error: "Not found. Routes: GET /health, POST /license/validate, POST /download/token, GET /download, GET /download/:file?token=..." });
+      return send(res, 404, { error: "Not found. Routes: GET /health, POST /auth/register, POST /auth/login, POST /license/validate, POST /download/token, GET /download" });
     } catch (err) {
       if (err && err.message === "body_too_large") return send(res, 413, { error: "Request body too large." });
       if (err && err.message === "invalid_json") return send(res, 400, { error: "Invalid JSON body." });
@@ -608,5 +727,6 @@ if (require.main === module) {
 module.exports = {
   createServer, configFromEnv, issueLicense, checkLicense,
   signToken, verifyToken, activationEmail, loadStore, saveStore, adminStats, adminUsers,
+  hashPassword, verifyPassword, maskEmail,
   DEMO_PRICE_USD, PAID_PRICE_USD, DEMO_DURATION_MS, PAID_DURATION_MS, DEMO_MAX_USES
 };

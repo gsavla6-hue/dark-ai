@@ -34,6 +34,8 @@ revocation, duplicate-transaction checks and the admin list.
 | `GET /download/:file?token=...` | token | Verifies token + Paid + not revoked/expired → `302` to the private URL in env, or streams from `DOWNLOAD_DIR` |
 | `GET /download` | — | Buyer page: paste Paid key, choose file (POST, key never in URL) |
 | `POST /download` | license | Form/JSON `{ licenseKey, file }` → file/redirect directly |
+| `POST /auth/register` | activation key | `{ email, password, licenseKey }` → creates account linked to a valid Demo/Paid key (email must match the email the key was issued for; duplicate email/key → `409`; expired/invalid key → `401`). Password stored ONLY as scrypt hash + random salt (N=16384,r=8,p=1, 64-byte output) — never plaintext, never logged/returned. A 32-bit hash would be trivially crackable, so scrypt is used instead. Returns fresh signed session key (same plan/expiry/jti) |
+| `POST /auth/login` | email + password | `{ email, password }` → verifies scrypt hash (timing-safe, generic `401` for unknown email/wrong password, dummy verify for timing), checks linked license not revoked/expired, returns fresh signed session key + plan + expiry. Original activation key is never stored or returned. Rate-limited (max 20/min/IP) |
 | `POST /admin/login` | `ADMIN_USERNAME` + `ADMIN_PASSWORD` env | `{ username, password }` → signed Paid license key (31 days, full features). Fail-closed `503` if `ADMIN_PASSWORD` unset; rate-limited; credentials never logged. Password lives only in host secret env, never in git |
 | `POST /admin/issue` | Bearer `ADMIN_TOKEN` or admin login key | `{ email, plan, paypalTxnId, amountUsd }` → `201 { licenseKey, plan, expiresAt, jti, activationEmail }`. Amount must match plan ($10/$100) unless `overrideAmount:true`; duplicate txn → `409` unless `allowDuplicateTxn:true` |
 | `POST /admin/revoke` | Bearer | `{ jti }` or `{ licenseKey }` |
@@ -138,6 +140,23 @@ signed download URLs from R2/S3, per-use Demo metering, and automated
 renewal/cancel/revoke. Keep the `/license/validate` contract so existing
 web/desktop/MCP clients keep working.
 
+
+## Unified Login page
+
+Separate page `login.html` (repo root, linked as "🔐 Login" from the main
+site nav/activation/footer and the Admin Console): three tabs — Demo
+($10, 1 day, no refund), Premium ($100/month) and Admin. Demo/Premium users
+register once with email + password + activation key, then login with
+email + password; success stores plan + session key in localStorage
+(`darkai_plan`, `darkai_license_key`, `darkai_license_expires_at`,
+`darkai_demo`) and opens the main site. Admin tab logs in via
+`/admin/login`, stores the admin key in sessionStorage for the console,
+unlocks full Paid features, and opens `admin.html`. Password fields are
+`type=password` with show/hide toggles, cleared after submit, never stored
+in the browser. Account emails are stored server-side (needed for login
+lookup) alongside the scrypt password hash; the Admin Console still shows
+hashed identity only. On free Render (no persistent disk) accounts reset on
+redeploy/restart — migrate to Postgres/Supabase for durable accounts.
 
 ## Owner Admin Console
 

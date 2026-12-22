@@ -176,6 +176,38 @@ async function main() {
     r = await fetch(base + "/admin/users");
     ok("no auth -> /admin/users 401", r.status === 401);
 
+    // user accounts: register with activation key, login email+password
+    r = await post("/auth/register", { email: "normal@buyer.test", password: "short", licenseKey: paid2.json.licenseKey });
+    ok("register short password -> 400", r.status === 400);
+    r = await post("/auth/register", { email: "other@buyer.test", password: "correct-horse-9", licenseKey: paid2.json.licenseKey });
+    ok("register email/key mismatch -> 400", r.status === 400 && /different email/.test(r.json.error));
+    r = await post("/auth/register", { email: "demo@buyer.test", password: "correct-horse-9", licenseKey: demo.json.licenseKey });
+    ok("register expired demo key -> 401 expired", r.status === 401 && r.json.code === "expired");
+    r = await post("/auth/register", { email: "normal@buyer.test", password: "correct-horse-9", licenseKey: "DARKAI.invalid.invalid" });
+    ok("register invalid key -> 401", r.status === 401 && r.json.valid === false);
+    const reg = await post("/auth/register", { email: "Normal@Buyer.test", password: "correct-horse-9", licenseKey: paid2.json.licenseKey });
+    ok("register paid account 201 + session key", reg.status === 201 && reg.json.valid === true &&
+      reg.json.plan === "paid" && !!reg.json.licenseKey && reg.json.licenseKey !== paid2.json.licenseKey);
+    ok("register masks email, no password returned", reg.json.emailMasked === "n***@buyer.test" &&
+      !JSON.stringify(reg.json).includes("correct-horse-9"));
+    r = await post("/auth/register", { email: "normal@buyer.test", password: "correct-horse-9", licenseKey: paid2.json.licenseKey });
+    ok("duplicate account email -> 409", r.status === 409);
+    r = await post("/license/validate", { licenseKey: reg.json.licenseKey });
+    ok("session key validates as paid", r.status === 200 && r.json.plan === "paid");
+    r = await post("/auth/login", { email: "normal@buyer.test", password: "wrong-password" });
+    ok("login wrong password -> generic 401", r.status === 401 && /Invalid email or password/.test(r.json.error));
+    r = await post("/auth/login", { email: "ghost@buyer.test", password: "correct-horse-9" });
+    ok("login unknown email -> generic 401", r.status === 401 && /Invalid email or password/.test(r.json.error));
+    r = await post("/auth/login", { email: "normal@buyer.test", password: "correct-horse-9" });
+    ok("login ok -> fresh paid session key", r.status === 200 && r.json.plan === "paid" && !!r.json.licenseKey);
+    const stored = fs.readFileSync(cfg.dataFile, "utf8");
+    ok("store has scrypt hash, never plaintext password",
+      stored.includes("scrypt$16384$8$1$") && !stored.includes("correct-horse-9"));
+    r = await post("/admin/login", { username: "JahnaviG", password: "dummy-test-password-only" });
+    ok("admin login still works after accounts", r.status === 200 && r.json.admin === true);
+    r = await fetch(base + "/admin/stats", { headers: admin });
+    ok("stats counts accounts", r.status === 200 && (await r.json()).stats.totalAccounts === 1);
+
     console.log("\n" + passed + " passed, 0 failed");
   } finally {
     server.close();
