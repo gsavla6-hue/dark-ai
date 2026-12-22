@@ -30,7 +30,7 @@ browser — there is no DARK AI server in between.
 
 ### Paid gate honesty
 
-The access code (`DARKAI-DEMO-PAID` in this demo build) and plan flag are
+The access code (checked by hash; not published in this repo) and plan flag are
 front-end only. They do not secure anything and must be removed/replaced by
 backend auth + payment entitlements before charging customers.
 

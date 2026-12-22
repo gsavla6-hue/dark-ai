@@ -25,8 +25,8 @@ Paid activation in this static MVP uses an access code after approval
 not secure payment enforcement.** Anyone can read static site code. See
 “Making it truly paid” below.
 
-Demo/owner preview code (demo-only, change/remove before real launch):
-`DARKAI-DEMO-PAID`. It is not a secret and protects nothing server-side.
+The owner preview code is **not published in this repository** (only its
+SHA-256 hash is in the code). It protects nothing server-side.
 
 ## What works now (in your browser)
 

@@ -4,9 +4,14 @@
    enforcement. Real launch needs backend auth + payments + entitlements. */
 const $ = (id) => document.getElementById(id);
 const DEMO_DAILY_LIMIT = 5;
-/* Demo-only preview code (not a secret, not payment security). Change/remove
-   before any real launch; see docs/API.md and README "Making it truly paid". */
-const DEMO_PAID_CODE = "DARKAI-DEMO-PAID";
+/* Owner preview code is checked by SHA-256 hash so the code itself is not
+   published in this public repo. Still a front-end demo gate only, not
+   payment security; see README "Making it truly paid". */
+const DEMO_PAID_CODE_SHA256 = "cd78f9fcdcc7e57aaf9642f3a8a61d2c21d7e2be1b12b5bbc9e7e77f40663828";
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 const MODELS = [
   ["OpenAI","GPT-4o mini","gpt-4o-mini",true,"Fast everyday chat + code"],
@@ -644,10 +649,10 @@ $("downloadReportBtn").addEventListener("click", () => {
 });
 
 /* ---------- paid activation (demo gate) ---------- */
-$("activateForm").addEventListener("submit", (e) => {
+$("activateForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const code = $("accessCode").value.trim();
-  if (code === DEMO_PAID_CODE) {
+  if ((await sha256Hex(code)) === DEMO_PAID_CODE_SHA256) {
     localStorage.setItem("darkai_plan", "paid");
     $("activateStatus").textContent = "Paid demo access activated in this browser. (Front-end gate only — not secure payment enforcement.)";
   } else {
