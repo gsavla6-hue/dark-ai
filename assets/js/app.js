@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 const DEMO_TOTAL_LIMIT = 50;
 const DEMO_DURATION_MS = 24 * 60 * 60 * 1000; /* Demo: 1 day only */
 const DEMO_MEMORY_LIMIT = 5;
-const LICENSE_VALIDATE_URL = ""; /* Phase 2: POST /license/validate; empty in static MVP */
+const LICENSE_VALIDATE_URL = "https://dark-ai-license.onrender.com/license/validate";
 /* Owner preview code is checked by SHA-256 hash so the code itself is not
    published in this public repo. Owner preview only — not a customer
    Demo/Paid activation code. Customer codes are validated in Phase 2 by
