@@ -3,11 +3,8 @@ name: Build DARK AI Windows EXE
 on:
   workflow_dispatch:
   push:
-    tags:
-      - "v*"
-    paths:
-      - "desktop/**"
-      - ".github/workflows/build-windows-exe.yml"
+    branches: [main]
+  tags: ["v*"]
 
 permissions:
   contents: write
