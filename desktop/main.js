@@ -35,7 +35,7 @@ function defaultStore() {
     memory: [],
     settings: {
       backendUrl: "", byokBaseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini",
-      providerPreset: "custom", reasoningEffort: "medium", persistentMode: false,
+      providerPreset: "custom", reasoningEffort: "medium", persistentMode: false, imageModel: "gpt-image-1",
       ollamaUrl: "http://127.0.0.1:11434", ollamaModel: "llama3.1",
       localLlmUrl: "http://127.0.0.1:1234/v1", localLlmModel: "local-model",
       routing: "offline-first" // offline-first | cloud-first (Premium only; Demo is limited local)
@@ -172,7 +172,10 @@ function consumeDemoUse(kind) {
   if (isPaid()) return { ok: true, plan: "paid", state: publicState() };
   if (!isDemo()) return lockedError("Dark AI chat/tools");
   const k = String(kind || "chat");
-  if (k.startsWith("tool:")) {
+  /* One-Stop Studio previews count toward the 50 Demo uses but are not
+     the single generator template — Demo may preview every studio. */
+  if (k.startsWith("studio:")) { /* preview only; counted below */ }
+  else if (k.startsWith("tool:")) {
     const template = k.slice(5);
     if (store.demo.templateKind && store.demo.templateKind !== template) {
       return { ok: false, locked: true, plan: "demo", state: publicState(),
@@ -360,7 +363,7 @@ async function ollamaChat({ baseUrl, model, messages, streamId }) {
 ipcMain.handle("state:get", () => publicState());
 
 ipcMain.handle("settings:save", (_e, s) => {
-  const allowed = ["backendUrl", "byokBaseUrl", "model", "providerPreset", "reasoningEffort", "ollamaUrl", "ollamaModel", "localLlmUrl", "localLlmModel", "routing"];
+  const allowed = ["backendUrl", "byokBaseUrl", "model", "providerPreset", "reasoningEffort", "ollamaUrl", "ollamaModel", "localLlmUrl", "localLlmModel", "routing", "imageModel"];
   for (const k of allowed) if (typeof s[k] === "string") store.settings[k] = s[k].trim();
   if (typeof s.persistentMode === "boolean") store.settings.persistentMode = s.persistentMode;
   if (typeof s.byokKey === "string" && s.byokKey) setSecret("byokKey", s.byokKey.trim());
@@ -636,7 +639,8 @@ const COMMANDS = {
   "node-version": { label: "node --version", file: "node", args: ["--version"] },
   "npm-test": { label: "npm test", file: process.platform === "win32" ? "npm.cmd" : "npm", args: ["test"] },
   "npm-build": { label: "npm run build", file: process.platform === "win32" ? "npm.cmd" : "npm", args: ["run", "build"] },
-  "ollama-list": { label: "ollama list", file: "ollama", args: ["list"] }
+  "ollama-list": { label: "ollama list", file: "ollama", args: ["list"] },
+  "ffmpeg-version": { label: "ffmpeg -version", file: "ffmpeg", args: ["-version"] }
 };
 ipcMain.handle("command:run", async (_e, id) => {
   const gate = requirePaid("Command runner"); if (gate) return gate;
@@ -683,3 +687,117 @@ ipcMain.handle("shell:open", (_e, url) => {
   shell.openExternal(url); return { ok: true };
 });
 ipcMain.handle("clipboard:write", (_e, text) => { clipboard.writeText(String(text || "")); return { ok: true }; });
+
+/* AI Image Studio — Premium only, BYOK OpenAI Images API.
+   The OpenAI key is read from OS-keychain storage here in the main
+   process, sent only to OpenAI, and never returned to the renderer
+   or logged. Provider usage is billed to the user's key separately.
+   Demo has no live image API. Approval dialog before every paid call. */
+function imageModelName() {
+  const m = String(store.settings.imageModel || "gpt-image-1").trim();
+  return /^[\w.\-]{1,64}$/.test(m) ? m : "gpt-image-1";
+}
+function imageSizeName(size) {
+  return ["1024x1024", "1536x1024", "1024x1536"].includes(size) ? size : "1024x1024";
+}
+async function imageApiResult(r, model) {
+  if (!r.ok) {
+    return { ok: false, error: "OpenAI Images API returned " + r.status + ": " +
+      String(r.text || "").slice(0, 400) +
+      " — check your OpenAI key, billing/credits, model access (" + model + ") and prompt policy." };
+  }
+  const item = r.json && Array.isArray(r.json.data) ? r.json.data[0] : null;
+  if (item && item.b64_json) return { ok: true, model, dataUrl: "data:image/png;base64," + item.b64_json };
+  if (item && item.url && /^https:\/\//.test(item.url)) {
+    try {
+      const res = await fetch(item.url);
+      if (!res.ok) return { ok: false, error: "Image generated but download from provider failed (" + res.status + ")." };
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length > 25 * 1024 * 1024) return { ok: false, error: "Generated image too large (max 25 MB)." };
+      return { ok: true, model, dataUrl: "data:image/png;base64," + buf.toString("base64") };
+    } catch (e) { return { ok: false, error: "Image generated but could not be fetched: " + (e && e.message ? e.message : e) }; }
+  }
+  return { ok: false, error: "Empty image response from provider. Try again or check model access (" + model + ")." };
+}
+ipcMain.handle("image:generate", async (_e, req) => {
+  const gate = requirePaid("AI image generation (provider API)");
+  if (gate) return gate;
+  const prompt = String((req && req.prompt) || "").trim().slice(0, 4000);
+  if (!prompt) return { ok: false, error: "Write an image prompt first." };
+  const key = getSecret("byokKey");
+  if (!key) return { ok: false, error: "AI image generation needs your OpenAI API key: Settings → paste OpenAI key → Save settings → Test OpenAI Connection. Premium + BYOK only; provider bills you separately." };
+  const model = imageModelName(), size = imageSizeName(req && req.size);
+  const ok = await approve("Generate AI image?",
+    "Call the OpenAI Images API with your key?",
+    "Model: " + model + " · Size: " + size + "\nPrompt: " + prompt.slice(0, 300) +
+    "\n\nOpenAI will bill this image to your account. Dark AI never sees or logs your key.");
+  if (!ok) return { ok: false, error: "You cancelled the AI image generation. No provider call was made." };
+  try {
+    const r = await fetchJson("https://api.openai.com/v1/images/generations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+      body: JSON.stringify({ model, prompt, size, n: 1 })
+    }, 300000);
+    return await imageApiResult(r, model);
+  } catch (e) { return { ok: false, error: "Could not reach OpenAI Images API (" + (e && e.message ? e.message : e) + ")." }; }
+});
+ipcMain.handle("image:edit", async (_e, req) => {
+  const gate = requirePaid("AI image editing (provider API)");
+  if (gate) return gate;
+  const prompt = String((req && req.prompt) || "").trim().slice(0, 4000);
+  const b64 = String((req && req.imageBase64) || "");
+  if (!prompt) return { ok: false, error: "Write an edit prompt first (what should change?)." };
+  if (!/^[A-Za-z0-9+/=]+$/.test(b64) || b64.length > 20 * 1024 * 1024) {
+    return { ok: false, error: "Current canvas image is missing or too large to edit (max ~15 MB PNG)." };
+  }
+  const key = getSecret("byokKey");
+  if (!key) return { ok: false, error: "AI image editing needs your OpenAI API key: Settings → paste OpenAI key → Save settings → Test OpenAI Connection. Premium + BYOK only; provider bills you separately." };
+  const model = imageModelName(), size = imageSizeName(req && req.size);
+  const ok = await approve("Edit image with AI?",
+    "Send the current canvas image to the OpenAI Images API with your key?",
+    "Model: " + model + " · Size: " + size + "\nEdit prompt: " + prompt.slice(0, 300) +
+    "\n\nThe image leaves this PC to OpenAI and OpenAI bills your account. Do not edit private images you would not send to a provider.");
+  if (!ok) return { ok: false, error: "You cancelled the AI image edit. Nothing was sent." };
+  try {
+    const form = new FormData();
+    form.append("model", model);
+    form.append("prompt", prompt);
+    form.append("size", size);
+    form.append("image", new Blob([Buffer.from(b64, "base64")], { type: "image/png" }), "dark-ai-image.png");
+    const r = await fetchJson("https://api.openai.com/v1/images/edits", {
+      method: "POST", headers: { Authorization: "Bearer " + key }, body: form
+    }, 300000);
+    return await imageApiResult(r, model);
+  } catch (e) { return { ok: false, error: "Could not reach OpenAI Images API (" + (e && e.message ? e.message : e) + ")." }; }
+});
+/* Binary exports (PNG) — Premium only, same approval/workspace rules. */
+function decodeBase64Capped(b64) {
+  const s = String(b64 || "");
+  if (!/^[A-Za-z0-9+/=]+$/.test(s) || s.length > 36 * 1024 * 1024) return null;
+  const buf = Buffer.from(s, "base64");
+  return buf.length && buf.length <= 25 * 1024 * 1024 ? buf : null;
+}
+ipcMain.handle("workspace:writeBinary", async (_e, rel, base64) => {
+  const gate = requirePaid("Saving generated files"); if (gate) return gate;
+  const target = insideWorkspace(rel);
+  if (!target) return { ok: false, error: "Choose a workspace folder first; path must stay inside it." };
+  const buf = decodeBase64Capped(base64);
+  if (!buf) return { ok: false, error: "Binary data missing or too large (max 25 MB)." };
+  const ok = await approve("Dark AI wants to write a file",
+    "Allow Dark AI to write this file?", target + "\n\nSize: " + buf.length + " bytes. Existing file will be overwritten.");
+  if (!ok) return { ok: false, error: "You cancelled the file write." };
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, buf);
+    return { ok: true, path: target };
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+});
+ipcMain.handle("export:saveBinary", async (_e, defaultName, base64) => {
+  const gate = requirePaid("Export / download"); if (gate) return gate;
+  const buf = decodeBase64Capped(base64);
+  if (!buf) return { ok: false, error: "Binary data missing or too large (max 25 MB)." };
+  const r = await dialog.showSaveDialog(win, { defaultPath: String(defaultName || "dark-ai-export.png") });
+  if (r.canceled || !r.filePath) return { ok: false, error: "Save cancelled." };
+  try { fs.writeFileSync(r.filePath, buf); return { ok: true, path: r.filePath }; }
+  catch (e) { return { ok: false, error: String(e.message || e) }; }
+});

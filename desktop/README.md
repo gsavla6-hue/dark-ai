@@ -96,6 +96,40 @@ Phase 2 route, together with the backend license server.
   live, activation is manual after payment verification (above) and the
   desktop gate is **front-end/local enforcement** only.
 
+## 🚀 One-Stop Studios + Everyday Life (desktop)
+
+Premium dark UI with a hero, searchable feature cards (inline SVG icons,
+no CDN), simple labels, guided forms, toasts, Demo/Premium badges and the
+PayPal QR payment panel. Chat understands requests like “write Python
+code”, “cheapest flight Mumbai to Goa”, “book a doctor appointment” or
+“make an exam” and opens the right studio with your request filled in.
+
+| Studio | What it does |
+| --- | --- |
+| 💻 Code Studio | 22 languages (Python, Java, JS, TS, C, C++, C#, Go, Rust, PHP, Ruby, Kotlin, Swift, Dart/Flutter, SQL, HTML/CSS, Groovy/Katalon, Selenium, Shell/PowerShell, R, MATLAB, Solidity): generate / explain / debug / convert / test, starter templates, Premium save to workspace with the right extension. Ask AI uses your Paid BYOK/backend model or local model. |
+| 📄 Report Generator | Inputs → Markdown + HTML report preview; Premium save/download. |
+| 📊 Presentation Generator | Outline + HTML slide deck, keyboard navigation, speaker notes; Premium save/download. Native PPTX export is a future backend phase — the outline pastes into PowerPoint/Google Slides and the HTML deck prints to PDF. |
+| 🎨 Image Studio | Prompt builder + local editor (upload, filters, rotate, crop presets, text overlay, canvas). AI generate/edit is **Premium only** via the OpenAI Images API with your own OpenAI key (OS keychain, main process, approval dialog; provider bills you separately). Premium PNG save/download. |
+| 🎬 Video Studio | Script, storyboard, shot list, SRT captions, provider presets (Runway/Pika/Luma/Sora-style = your account/key; local ffmpeg/Stable Video Diffusion = your PC) and an ffmpeg command builder (trim/merge/captions/resize) for your review. Generated/arbitrary commands are **never executed**; only allowlisted, approval-required Tools commands run (incl. `ffmpeg -version`). Premium save script/storyboard/SRT. |
+| 🔗 Integrations Hub | Catalog (REST, webhooks, n8n, Zapier/Make, GitHub, Google, Slack, Discord, Telegram, WhatsApp Business, email, SQL, PayPal/Razorpay/Paddle, CRM, custom MCP) + config JSON / `.env.example` generator (placeholders only), auth types, test guidance, security warnings. Real connections need your keys/OAuth/webhooks/permissions. Premium save config. |
+| 🎓 Exam Center | Create exams (subject/level/count/type/duration/pass %) from topic/notes or Paid model prompt, timed take-exam UI, MCQ auto-grading, results, answer key, certificate text, shuffle, tab-switch warnings, one attempt. Demo = 5-question preview. Camera proctoring needs consent + backend (future) and is not cheat-proof. Premium save exam/key/results. |
+| 🗓 Personal Assistant | Day planner, to-dos/reminders (in-app), email/message drafts, calendar `.ics` invites, appointment workflow (doctor/salon/service → booking request, call script, email, invite, reminder). Actual sending/booking needs a connected API/OAuth (Google Calendar/Gmail, Outlook, WhatsApp/Telegram — backend phase) **and your approval**; nothing is claimed booked/sent without provider confirmation. Local audit log; Premium save plans/drafts/.ics/audit. |
+| 🛍 Deals Finder | Shopping/hotels/flights: search plan, deep links (Google Flights, Skyscanner, Booking.com, Agoda, Expedia, Amazon, Flipkart and more), final-total comparison table, total-cost checklist, price-alert tracker. **No fabricated live prices/availability** — the cheapest live deal must be verified live on the booking site/API/browser at purchase time. Premium save plan/alerts. |
+| 🧳 Travel Planner | Flight + hotel + activities itinerary with budget split and booking links; live fares/rooms verified on provider sites. Premium save itinerary. |
+| 🌍 Everyday Life Automation | Searchable templates across Home & Family, Money, Health, Education, Work/Business, Travel, Shopping, Communication, Documents, Legal/Admin, Entertainment and Personal (groceries/bills, budget/invoice/tax checklist, medicine/fitness/meal — general wellness, not diagnosis, study/homework/exams, email/meetings/reports/social, flights/hotels, deals/gifts, translation/summaries, letters/resume/forms/PDF, agreement drafts with lawyer-review warning, recommendations/events, habits/journal/goals). Each shows what Dark AI does, access needed and the approval gate before sending/booking/paying. |
+
+**Pricing/honesty (unchanged):** Demo **$10 one-time, 1 day only, no
+refund** = in-app watermarked previews only — no downloads/exports/file
+writes and no live flagship (GPT-6.3 Astra `gpt-6.3-astra` / Claude
+Sonnet 5.6 `claude-sonnet-5-6`), image or video APIs. Premium
+**$100/month** = full generators, downloads and workspace writes
+(approval dialogs, workspace restrictions), BYOK/backend provider APIs
+with provider costs separate. Image/video generation needs a provider
+API or local tools; integrations need keys/OAuth/webhooks/permissions;
+physical tasks, OTP/KYC/bank/government identity steps, medical
+diagnosis and legal advice remain human/expert work — Dark AI prepares,
+you approve, the provider confirms.
+
 ## Run in development (owner only)
 
 ```bash
@@ -115,7 +149,7 @@ npm run dist:win
 ```
 
 Output in `desktop/dist/`:
-- `DARK-AI-<version>-nsis.exe` — installer (Start Menu + Desktop shortcut)
+- `DARK-AI-<version>-setup.exe` — installer (Start Menu + Desktop shortcut)
 - `DARK-AI-<version>-portable.exe` — portable, no install
 
 Or let GitHub build it (owner only, no Windows PC needed): push this

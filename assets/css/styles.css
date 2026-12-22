@@ -157,3 +157,70 @@ input:focus,select:focus,textarea:focus{border-color:var(--cyan);
 }
 
 .badge.flagship{background:linear-gradient(90deg,#7c3aed,#0891b2);color:#fff;border:1px solid #a78bfa;font-weight:700}
+
+
+/* --- One-Stop Studios + Assistant/Deals/Travel --- */
+.studio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.8rem;margin:1rem 0}
+.studio-card{display:block;border:1px solid var(--border);border-radius:14px;padding:1rem;text-decoration:none;color:var(--text);
+  background:linear-gradient(160deg,var(--panel2),var(--panel));font:inherit;text-align:left;cursor:pointer;
+  transition:border-color .15s ease,transform .15s ease}
+a.studio-card:hover,button.studio-card:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.studio-card strong{display:block;color:var(--cyan);margin-bottom:.3rem}
+.studio-card span{color:var(--muted);font-size:.92rem}
+.studio-panel{scroll-margin-top:90px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem}
+.canvas-wrap{margin-top:1rem;display:grid;gap:.8rem;justify-items:start}
+.canvas-wrap canvas,.generated-image{max-width:100%;height:auto;border:1px solid var(--border);border-radius:14px;background:#04060c}
+.deck-frame{height:380px}
+.exam-paper{display:grid;gap:1rem;margin-top:1rem}
+.exam-q{border:1px solid var(--border);border-radius:14px;padding:1rem;background:var(--panel2)}
+.exam-q p{margin-top:0}
+.exam-option{display:block;font-weight:400;margin:.45rem 0;cursor:pointer}
+.exam-option input{width:auto}
+.exam-timer{font-size:1.15rem;font-weight:800;color:var(--gold);min-height:1.5em}
+.todo-list{display:grid;gap:.5rem;margin:.8rem 0}
+.todo-item{display:flex;gap:.6rem;align-items:flex-start;border:1px solid var(--border);border-radius:12px;
+  padding:.7rem .9rem;background:var(--panel2);font-weight:400}
+.todo-item input{width:auto;margin-top:.25rem}
+input[type="range"]{padding:.3rem 0}
+@media (max-width:640px){.studio-grid,.form-grid{grid-template-columns:1fr}.deck-frame{height:300px}}
+
+
+/* --- Premium UI polish: easy for normal people --- */
+:root{--muted:#c3cfe9}
+body{font-size:17px}
+h2{font-size:clamp(1.45rem,3.4vw,2rem);line-height:1.2}
+.btn{min-height:48px;padding:.75rem 1.35rem;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:.45rem}
+.btn.primary{font-size:1.02rem}
+.chip{min-height:44px;padding:.55rem 1rem;font-weight:600}
+input,select,textarea{min-height:48px;font-size:1rem}
+input::placeholder,textarea::placeholder{color:#8fa3cc}
+.panel{border-radius:20px}
+.studio-card{min-height:118px;padding:1.15rem}
+.studio-card strong{font-size:1.08rem}
+.card-icon{width:30px;height:30px;color:var(--cyan);display:block;margin-bottom:.55rem}
+.feature-search{margin:1rem 0 .4rem}
+.feature-search input{border-radius:999px;padding:.8rem 1.2rem;font-size:1.05rem}
+.everyday-card{min-height:132px}
+.paypal-box{border:2px solid var(--gold);box-shadow:0 20px 50px rgba(251,191,36,.18)}
+.paypal-qr img{width:min(320px,86vw);border:3px solid var(--gold)}
+.badge{font-weight:700}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.toast-box{position:fixed;right:1rem;bottom:1rem;z-index:50;display:grid;gap:.6rem;max-width:min(380px,calc(100vw - 2rem))}
+.toast{background:linear-gradient(160deg,#14204a,#0b1020);color:var(--text);border:1px solid var(--cyan);
+  border-radius:14px;padding:.85rem 1rem;box-shadow:0 16px 40px rgba(0,0,0,.5);
+  opacity:0;transform:translateY(10px);transition:opacity .3s ease,transform .3s ease;font-size:.95rem}
+.toast.show{opacity:1;transform:none}
+.toast.ok{border-color:var(--ok)} .toast.warn{border-color:var(--gold)}
+@media (max-width:640px){
+  body{font-size:16px}
+  .btn{width:100%} .row .btn{flex:1 1 100%}
+  .hero-actions .btn{width:100%}
+  .toast-box{left:1rem;right:1rem;max-width:none}
+  .studio-card{min-height:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .toast{transition:none;transform:none}
+  .studio-card,.btn{transition:none}
+  .studio-card:hover,.btn:hover{transform:none}
+}

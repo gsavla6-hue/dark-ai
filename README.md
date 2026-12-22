@@ -190,3 +190,98 @@ do not send secrets or private files you would not send to that provider.
    put in the repo, or logged. Never share your key in chat/email.
    Web browser-direct calls can expose the key in the browser and may hit
    CORS (especially Anthropic) — desktop app or Dark AI backend is preferred.
+
+## 🚀 One-Stop Studios + Assistant + Deals (web)
+
+Everything paid: **Demo $10 / 1 day only / no refund** = watermarked in-app
+previews only, no downloads, no live flagship/image/video APIs.
+**Paid $100/month** = full generators + downloads; AI model/image/video APIs
+run via your own provider key (BYOK) or DARK AI backend credits, with
+provider costs separate and never unlimited. PayPal: `gsavla1234@gmail.com`.
+
+- **Code Studio** — Python, Java, JavaScript, TypeScript, C, C++, C#, Go,
+  Rust, PHP, Ruby, Kotlin, Swift, Dart/Flutter, SQL, HTML/CSS,
+  Groovy/Katalon, Selenium, Shell/PowerShell, R, MATLAB, Solidity.
+  Generate/explain/debug/convert/test: local starter/template output plus a
+  prompt routed to GPT-6.3 Astra (`gpt-6.3-astra`) / Claude Sonnet 5.6
+  (`claude-sonnet-5-6`) / local model on Paid BYOK. Paid downloads the code
+  file with the correct extension.
+- **Report Generator** — title/audience/sections/notes → structured report
+  (executive summary, findings, table, recommendations); Paid `.md`/`.html`.
+- **Presentation Generator** — topic/slides/audience → outline + HTML slide
+  deck (keyboard navigation, speaker notes); Paid downloads. Native PPTX:
+  import the HTML/outline into PowerPoint/Google Slides (no zero-dependency
+  `.pptx` writer in this static app).
+- **Image Studio** — prompt builder; Paid BYOK OpenAI Images generate/edit
+  attempt from the browser (CORS/key-exposure warning; backend/desktop
+  preferred) plus a fully local editor (upload, brightness/contrast,
+  grayscale/sepia/vivid, rotate, square/16:9/4:3 crop, text overlay,
+  canvas preview, Paid PNG download). AI generation needs a provider API or
+  local Stable Diffusion.
+- **Video Studio** — script/storyboard/shot list, SRT captions, ffmpeg
+  command builder (trim/merge/captions/resize), provider presets
+  (OpenAI/Runway/Pika/Luma BYOK/backend, local ffmpeg/Stable Diffusion).
+  Paid downloads storyboard `.md`, `.srt`, ffmpeg script. This page does
+  not render video itself.
+- **Integrations Hub** — REST, webhooks, n8n, Zapier/Make, GitHub, Google
+  Sheets/Docs/Drive, Slack, Discord, Telegram, WhatsApp Business, email,
+  SQL databases, PayPal/Razorpay/Paddle, CRM, custom MCP. Config generator
+  (API key/OAuth/webhook secret → JSON + `.env` template), test-connection
+  guidance, security warnings. Integrations need your API keys/OAuth/
+  webhook access and permissions — DARK AI cannot literally integrate with
+  everything without access.
+- **Exam Center** — create exams (subject, level, count, MCQ/short,
+  duration, pass %), generate questions from topic/notes (local template
+  generation + Paid model prompt), timed take-exam UI, MCQ auto-grading,
+  score/results, teacher answer key, certificate text, anti-cheat basics
+  (shuffle, timer, tab-switch warning count, one-attempt note). Demo: up to
+  5 questions in-app. Not cheat-proof; camera proctoring needs explicit
+  consent + backend.
+- **Personal Assistant / day-to-day** — task planner, reminders, local
+  to-do list, email/message draft generator, calendar event (`.ics`, Paid),
+  appointment booking workflow (doctor/salon/service: details → booking
+  request, call script, email/message, calendar invite, reminder).
+  **Never claimed booked without provider confirmation.** Actual
+  booking/sending needs a connected service/API/OAuth in the backend or the
+  user completing it. Access model: per-service OAuth/API access (Google
+  Calendar/Gmail, Outlook, WhatsApp/Telegram), approval before
+  sending/booking/paying/deleting, audit log.
+- **Deals Finder** — shopping/hotels/flights: product/destination/dates/
+  budget → cheapest-first search plan, comparison table template and
+  deep-link search URLs (Google Flights, Skyscanner, Booking.com, Agoda,
+  Expedia, Amazon, Flipkart), local price-alert tracker (Paid), total-cost
+  checklist (taxes/fees/baggage/cancellation). Live cheapest prices need a
+  live search/API/backend/browser check at booking time; no prices or
+  availability are fabricated.
+- **Travel Planner** — flight + hotel + activities + budget itinerary
+  generator; Paid itinerary download.
+
+Chat intent routing covers code/report/presentation/image/video/integration/
+exam/appointment/task/draft/deals/flight/hotel/shopping/travel requests and
+returns in-chat artifact cards (downloads Paid-only).
+
+## 🌍 Everyday Life Automation + UI polish (web)
+
+**Everyday Life Automation hub:** 36 ready templates across Home & Family
+(groceries, bills/reminders, maintenance), Money (budget, expense tracker,
+invoice, tax checklist — general education, no regulated advice
+guarantee), Health (appointment, medicine reminders, fitness/meal plan —
+not diagnosis), Education (study plan, homework, exams), Work/Business
+(email, meetings, reports, presentations, invoices, social posts), Travel,
+Shopping, Communication (messages, translation, summaries), Documents
+(letters, resume, forms, PDF summary), Legal/Admin (agreement draft +
+lawyer warning), Entertainment, and Personal (habits, journal, goals).
+Search/filter by category, click a template to load its prompt/workflow
+into chat + Personal Assistant. Every template states what DARK AI does,
+access/permission needed, approval before sending/booking/paying, and
+output (Paid download, Demo preview). Physical presence, government/bank
+OTP/KYC and medical/legal decisions remain with the user/professional.
+
+**UI polish:** premium dark theme, clear hero, feature cards for
+Code/Reports/Presentations/Images/Videos/Integrations/Exams/Appointments/
+Deals/Everyday with inline SVG icons (no CDN), feature search/filter,
+big clear buttons, simple labels, guided placeholders/examples, empty
+states, success/error toasts, Demo/Paid badges, prominent PayPal QR
+(`gsavla1234@gmail.com`), responsive layout, accessible contrast/focus
+and reduced-motion support. IDs, functionality, pricing and download
+locks unchanged.

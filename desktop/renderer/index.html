@@ -18,6 +18,7 @@
     <nav aria-label="Main">
       <button data-panel="chat" class="nav active">💬 Chat</button>
       <button data-panel="tools" class="nav">🧰 Tools</button>
+      <button data-panel="studios" class="nav">🚀 One-Stop Studios</button>
       <button data-panel="mcp" class="nav">🔌 MCP Server</button>
       <button data-panel="settings" class="nav">⚙️ Settings</button>
       <button data-panel="license" class="nav">💎 Pricing &amp; Access</button>
@@ -33,6 +34,9 @@
           <option>Agent Builder</option><option>QA Tester</option><option>Career / Job</option><option>Business</option>
           <option>Deep Research</option><option>Coding Agent</option><option>Document/Office</option>
           <option>Audio/Video Understanding</option><option>Long Task (Persistent)</option><option>QA/Testing</option>
+          <option>Code Studio</option><option>Report Generator</option><option>Presentation</option><option>Image Studio</option>
+          <option>Video Studio</option><option>Integrations</option><option>Exam Center</option><option>Personal Assistant</option>
+          <option>Deals Finder</option><option>Travel Planner</option><option>Everyday Life</option>
         </select>
         <select id="brain" aria-label="AI source">
           <option value="auto">Auto (Demo: limited local model · Premium: offline → cloud)</option>
@@ -50,6 +54,10 @@
         <button>Make a QA report</button>
         <button>Write Selenium code</button>
         <button>Plan my Dubai job search</button>
+        <button>Write Python code for a login test</button>
+        <button>Find cheapest flight Mumbai to Goa</button>
+        <button>Book a doctor appointment</button>
+        <button>Make an exam on Java Selenium</button>
         <button>What is Dark AI pricing?</button>
       </div>
       <div id="messages" aria-live="polite"></div>
@@ -98,6 +106,7 @@
           <button class="btn cmd" data-cmd="npm-test">npm test</button>
           <button class="btn cmd" data-cmd="npm-build">npm run build</button>
           <button class="btn cmd" data-cmd="ollama-list">ollama list</button>
+          <button class="btn cmd" data-cmd="ffmpeg-version">ffmpeg -version</button>
         </div>
         <pre id="cmdOutput"></pre>
       </div>
@@ -107,6 +116,445 @@
         <label>Remember this <input id="memoryInput" placeholder="e.g. My shop name is Smart Ghar Deals"></label>
         <button id="addMemory" class="btn">Save memory</button>
         <button id="clearMemory" class="btn">Clear memory</button>
+      </div>
+    </section>
+
+    <section id="panel-studios" class="panel">
+      <div class="studio-hero">
+        <div class="hero-eyebrow">⬛ DARK AI · ONE-STOP FOR EVERYTHING</div>
+        <h2>What do you want to do today?</h2>
+        <p>Code, reports, presentations, images, videos, integrations, exams, appointments, deals and
+        everyday life tasks — <strong>one app, simple forms, big clear buttons</strong>.
+        Dark AI prepares everything and asks your approval before sending, booking or paying.</p>
+        <div class="plan-badges">
+          <span class="plan-badge">🎟 Demo $10 · 1 day · previews only · no refund</span>
+          <span class="plan-badge paid-badge">💎 Premium $100/month · full + downloads</span>
+        </div>
+      </div>
+      <label class="fine" for="featureSearch">Search features</label>
+      <input id="featureSearch" type="search" placeholder="🔎 Search: code, flight, exam, grocery, appointment…">
+      <div class="studio-grid" aria-label="Feature cards">
+        <button class="feature-card studio-jump" data-target="studio-code" data-search="code python java javascript selenium programming"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg><strong>Code Studio</strong><span>Code in 22 languages — generate, debug, convert, test</span><span class="pill">Demo preview · Premium full</span></button>
+        <button class="feature-card studio-jump" data-target="studio-report" data-search="report document summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM9 12h8M9 16h8"/></svg><strong>Reports</strong><span>Business, QA and research reports in minutes</span><span class="pill">Demo preview · Premium full</span></button>
+        <button class="feature-card studio-jump" data-target="studio-presentation" data-search="presentation slides ppt pitch"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 21h8"/></svg><strong>Presentations</strong><span>Slide decks with speaker notes</span><span class="pill">Demo preview · Premium full</span></button>
+        <button class="feature-card studio-jump" data-target="studio-image" data-search="image photo logo poster art"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M3 18l6-6 4 4 3-3 5 5"/></svg><strong>Image Studio</strong><span>AI images + easy photo editor</span><span class="pill">Demo preview · Premium full</span></button>
+        <button class="feature-card studio-jump" data-target="studio-video" data-search="video reel youtube captions"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg><strong>Video Studio</strong><span>Scripts, storyboard, captions, ffmpeg</span><span class="pill">Demo preview · Premium full</span></button>
+        <button class="feature-card studio-jump" data-target="studio-integrations" data-search="integrate connect api webhook n8n zapier"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8 8l8 8M18 6h.01M6 18h.01"/></svg><strong>Integrations</strong><span>Connect Slack, Google, GitHub, payments & more</span><span class="pill">Demo preview · Premium full</span></button>
+        <button class="feature-card studio-jump" data-target="studio-exam" data-search="exam test quiz study"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5zM7 12v5c0 1.5 10 1.5 10 0v-5"/></svg><strong>Exam Center</strong><span>Create, take and grade exams</span><span class="pill">Demo preview · Premium full</span></button>
+        <button class="feature-card studio-jump" data-target="studio-assistant" data-search="appointment doctor salon reminder todo email calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><strong>Appointments & Assistant</strong><span>Book appointments, reminders, drafts, calendar</span><span class="pill">Demo preview · Premium full</span></button>
+        <button class="feature-card studio-jump" data-target="studio-deals" data-search="deals flight hotel shopping cheapest price"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg><strong>Deals Finder</strong><span>Cheapest flights, hotels & shopping</span><span class="pill">Demo preview · Premium full</span></button>
+        <button class="feature-card studio-jump" data-target="studio-travel" data-search="travel trip itinerary holiday"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><strong>Travel Planner</strong><span>Trip itinerary + budget</span><span class="pill">Demo preview · Premium full</span></button>
+        <button class="feature-card studio-jump" data-target="studio-everyday" data-search="everyday grocery bills budget invoice resume letter health home family"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10"/></svg><strong>Everyday Life</strong><span>Groceries, bills, budget, resume, habits & more</span><span class="pill">Demo preview · Premium full</span></button>
+      </div>
+
+      <div class="card studio" id="studio-code">
+        <h3>💻 Code Studio <span class="pill">All major languages</span></h3>
+        <p class="hint">Generate, explain, debug, convert or write tests. Local starter templates work in-app;
+        <strong>Ask AI</strong> uses your Paid BYOK/backend model (GPT-6.3 Astra / Claude Sonnet 5.6) or local model.
+        Demo: watermarked preview only. Premium: save to workspace with the correct file extension.</p>
+        <div class="form-grid">
+          <label>Language <select id="codeLang"></select></label>
+          <label>Action <select id="codeAction">
+            <option value="generate">Generate code</option><option value="explain">Explain code</option>
+            <option value="debug">Debug / fix code</option><option value="convert">Convert to another language</option>
+            <option value="test">Write tests</option></select></label>
+          <label>Convert to <select id="codeTargetLang"></select></label>
+          <label>File / project name <input id="codeName" value="dark-ai-code"></label>
+        </div>
+        <label>What should the code do? <textarea id="codePrompt" rows="3" placeholder="e.g. Login test with explicit waits, or a REST API with CRUD + validation"></textarea></label>
+        <label>Existing code (for explain / debug / convert / tests) <textarea id="codeInput" rows="6" placeholder="Paste existing code here (never paste secrets/API keys)"></textarea></label>
+        <div class="row">
+          <button id="codeGenerate" class="btn primary">Generate preview</button>
+          <button id="codeTemplate" class="btn">Starter template</button>
+          <button id="codeAskAi" class="btn">🤖 Ask AI (Paid model / local)</button>
+          <button id="codeSave" class="btn">💾 Save to workspace (Premium)</button>
+          <button id="codeCopy" class="btn">Copy (Premium)</button>
+        </div>
+        <div id="codeStatus" class="fine" role="status"></div>
+        <pre id="codeOutput" aria-label="Code output"></pre>
+      </div>
+
+      <div class="card studio" id="studio-report">
+        <h3>📄 Report Generator</h3>
+        <p class="hint">Inputs → structured Markdown + HTML report preview. Premium saves/downloads; Demo preview only.</p>
+        <div class="form-grid">
+          <label>Report title <input id="reportTitle" value="Dark AI Report"></label>
+          <label>Type <select id="reportType"><option>Business</option><option>QA / Testing</option><option>Project status</option>
+            <option>Research</option><option>Sales</option><option>Incident</option><option>Study notes</option></select></label>
+          <label>Audience <input id="reportAudience" value="Manager / client"></label>
+          <label>Tone <select id="reportTone"><option>Professional</option><option>Simple</option><option>Detailed technical</option><option>Persuasive</option></select></label>
+        </div>
+        <label>Key points / data (one per line) <textarea id="reportPoints" rows="6" placeholder="Revenue grew 12%&#10;Main risk: delivery delay&#10;Next step: hire 2 testers"></textarea></label>
+        <div class="row">
+          <button id="reportGenerate" class="btn primary">Generate report</button>
+          <button id="reportAskAi" class="btn">🤖 Ask AI to write it</button>
+          <button id="reportSave" class="btn">💾 Save Markdown (Premium)</button>
+          <button id="reportDownload" class="btn">⬇ Download HTML (Premium)</button>
+        </div>
+        <div id="reportStatus" class="fine" role="status"></div>
+        <div id="reportPreview" class="doc-preview" aria-label="Report HTML preview"></div>
+        <pre id="reportOutput" aria-label="Report Markdown"></pre>
+      </div>
+
+      <div class="card studio" id="studio-presentation">
+        <h3>📊 Presentation Generator</h3>
+        <p class="hint">Topic → outline + HTML slide deck with keyboard navigation (←/→) and speaker notes.
+        <strong>PPTX note:</strong> native .pptx export needs a backend/library phase — today Premium saves a polished HTML deck
+        (open in any browser, print to PDF) plus the outline you can paste into PowerPoint / Google Slides.</p>
+        <div class="form-grid">
+          <label>Topic <input id="presTopic" value="Dark AI — One-Stop AI"></label>
+          <label>Slides (3–30) <input id="presSlides" type="number" min="3" max="30" value="8"></label>
+          <label>Audience <input id="presAudience" value="Customers / investors"></label>
+          <label>Style <select id="presStyle"><option>Premium dark</option><option>Clean business</option><option>Sales pitch</option><option>Teaching</option></select></label>
+        </div>
+        <label>Key points (one per line, optional) <textarea id="presPoints" rows="5" placeholder="Problem&#10;Solution&#10;Pricing: Demo $10 / Premium $100/month"></textarea></label>
+        <div class="row">
+          <button id="presGenerate" class="btn primary">Generate deck</button>
+          <button id="presAskAi" class="btn">🤖 Ask AI for outline</button>
+          <button id="presSave" class="btn">💾 Save HTML deck (Premium)</button>
+          <button id="presDownload" class="btn">⬇ Download deck (Premium)</button>
+        </div>
+        <div id="presStatus" class="fine" role="status"></div>
+        <div id="presPreview" class="slide-preview" aria-label="Slide preview" tabindex="0"></div>
+        <div class="row">
+          <button id="presPrev" class="btn small">← Prev slide</button>
+          <span id="presCounter" class="fine"></span>
+          <button id="presNext" class="btn small">Next slide →</button>
+        </div>
+        <div id="presNotes" class="fine" aria-label="Speaker notes"></div>
+        <pre id="presOutline" aria-label="Presentation outline"></pre>
+      </div>
+
+      <div class="card studio" id="studio-image">
+        <h3>🎨 Image Studio <span class="pill">AI generate/edit: Premium + provider key</span></h3>
+        <p class="hint">Prompt builder + local editor (upload, filters, rotate, crop presets, text overlay) preview in-app.
+        <strong>AI generate/edit is Premium only</strong> via the OpenAI Images API using your saved OpenAI key in the OS keychain
+        (Settings) — the provider bills you separately; Demo has no live image API and no PNG download/save.
+        Local Stable Diffusion can be used outside the app and the result edited here.</p>
+        <div class="form-grid">
+          <label>Image prompt <input id="imgPrompt" placeholder="A premium dark AI robot mascot, neon cyan and purple"></label>
+          <label>Style <select id="imgStyle"><option>Photorealistic</option><option>Cinematic</option><option>Anime</option>
+            <option>3D render</option><option>Flat illustration</option><option>Logo / icon</option><option>Product photo</option></select></label>
+          <label>Size <select id="imgSize"><option value="1024x1024">Square 1024×1024</option>
+            <option value="1536x1024">Landscape 1536×1024</option><option value="1024x1536">Portrait 1024×1536</option></select></label>
+          <label>Upload image to edit <input id="imgUpload" type="file" accept="image/*"></label>
+        </div>
+        <div class="row">
+          <button id="imgBuildPrompt" class="btn">Build prompt</button>
+          <button id="imgGenerateAi" class="btn primary">✨ AI Generate (Premium + OpenAI key)</button>
+          <button id="imgEditAi" class="btn">✨ AI Edit current image (Premium)</button>
+        </div>
+        <pre id="imgPromptOutput" aria-label="Built image prompt"></pre>
+        <canvas id="imgCanvas" width="1024" height="1024" aria-label="Image editor canvas"></canvas>
+        <div class="form-grid">
+          <label>Filter <select id="imgFilter"><option value="none">None</option><option value="grayscale">Grayscale</option>
+            <option value="sepia">Sepia</option><option value="vivid">Vivid</option><option value="cool">Cool</option><option value="warm">Warm</option></select></label>
+          <label>Crop preset <select id="imgCrop"><option value="none">No crop</option><option value="1:1">Square 1:1</option>
+            <option value="16:9">Wide 16:9</option><option value="9:16">Story 9:16</option><option value="4:5">Post 4:5</option></select></label>
+          <label>Brightness <input id="imgBrightness" type="range" min="40" max="160" value="100"></label>
+          <label>Contrast <input id="imgContrast" type="range" min="40" max="160" value="100"></label>
+          <label>Saturation <input id="imgSaturation" type="range" min="0" max="200" value="100"></label>
+          <label>Text overlay <input id="imgText" placeholder="DARK AI"></label>
+        </div>
+        <div class="row">
+          <button id="imgApply" class="btn">Apply editor changes</button>
+          <button id="imgRotate" class="btn">⟳ Rotate 90°</button>
+          <button id="imgReset" class="btn">Reset editor</button>
+          <button id="imgSavePng" class="btn">💾 Save PNG to workspace (Premium)</button>
+          <button id="imgDownloadPng" class="btn">⬇ Download PNG (Premium)</button>
+        </div>
+        <div id="imgStatus" class="fine" role="status"></div>
+      </div>
+
+      <div class="card studio" id="studio-video">
+        <h3>🎬 Video Studio</h3>
+        <p class="hint">Script, storyboard, shot list and SRT captions in-app. Rendering needs a provider API
+        (Runway / Pika / Luma / Sora-style services — your account/key, billed separately) or local <span class="mono">ffmpeg</span>
+        installed by you. Dark AI builds the ffmpeg command for you to review; it never runs arbitrary commands —
+        only the allowlisted, approval-required command runner in Tools can run anything.</p>
+        <div class="form-grid">
+          <label>Video topic <input id="vidTopic" value="Dark AI product launch"></label>
+          <label>Duration (seconds) <input id="vidDuration" type="number" min="5" max="3600" value="60"></label>
+          <label>Platform <select id="vidPlatform"><option>YouTube</option><option>YouTube Shorts / Reels (9:16)</option>
+            <option>Instagram</option><option>LinkedIn</option><option>Course / training</option></select></label>
+          <label>Style <select id="vidStyle"><option>Cinematic</option><option>Explainer</option><option>Ad / promo</option>
+            <option>Tutorial</option><option>Talking head</option></select></label>
+          <label>Provider preset <select id="vidProvider">
+            <option>Local ffmpeg (you install it — free, your PC)</option>
+            <option>Runway (your API key/account)</option><option>Pika (your account)</option>
+            <option>Luma Dream Machine (your account)</option><option>OpenAI Sora-style API (your key, if available)</option>
+            <option>Stable Video Diffusion local (your GPU/setup)</option></select></label>
+        </div>
+        <label>Key points / narration (one line per scene) <textarea id="vidPoints" rows="5" placeholder="Hook: one AI for everything&#10;Show Code Studio&#10;Pricing and call to action"></textarea></label>
+        <div class="row">
+          <button id="vidGenerate" class="btn primary">Generate script + storyboard</button>
+          <button id="vidSrtGenerate" class="btn">Generate SRT captions</button>
+          <button id="vidAskAi" class="btn">🤖 Ask AI for script</button>
+          <button id="vidSaveScript" class="btn">💾 Save script/storyboard (Premium)</button>
+          <button id="vidSaveSrt" class="btn">💾 Save SRT (Premium)</button>
+        </div>
+        <div id="vidStatus" class="fine" role="status"></div>
+        <pre id="vidOutput" aria-label="Video script and storyboard"></pre>
+        <pre id="vidSrtOutput" aria-label="SRT captions"></pre>
+        <h4>ffmpeg command builder (review before running anything)</h4>
+        <div class="form-grid">
+          <label>Operation <select id="vidFfmpegOp"><option value="trim">Trim</option><option value="merge">Merge (concat list)</option>
+            <option value="captions">Burn captions (SRT)</option><option value="resize">Resize</option></select></label>
+          <label>Input file <input id="vidFfmpegInput" value="input.mp4"></label>
+          <label>Second file / SRT / list <input id="vidFfmpegSecond" value="captions.srt"></label>
+          <label>Output file <input id="vidFfmpegOutput" value="output.mp4"></label>
+          <label>Start (trim) <input id="vidFfmpegStart" value="00:00:05"></label>
+          <label>End / duration (trim) <input id="vidFfmpegEnd" value="00:00:30"></label>
+          <label>Width <input id="vidFfmpegWidth" type="number" value="1080"></label>
+          <label>Height <input id="vidFfmpegHeight" type="number" value="1920"></label>
+        </div>
+        <div class="row">
+          <button id="vidFfmpegBuild" class="btn">Build ffmpeg command</button>
+          <button id="vidFfmpegCopy" class="btn">Copy command (Premium)</button>
+        </div>
+        <pre id="vidFfmpegOutputText" aria-label="ffmpeg command"></pre>
+        <p class="hint">Safety: check every path/flag, run it yourself in a terminal, or use Tools → allowlisted commands
+        (approval each run). Dark AI will not execute a generated/arbitrary command for you.</p>
+      </div>
+
+      <div class="card studio" id="studio-integrations">
+        <h3>🔗 Integrations Hub <span class="pill">Connect anything — with your keys/permissions</span></h3>
+        <p class="hint">Catalog + config JSON / .env generator with auth types and test guidance.
+        Real connections need your own API keys, OAuth consent, webhook URLs and provider permissions —
+        Dark AI cannot grant access to your accounts. Never paste real secrets into generated files you share;
+        use placeholders and a secret manager / OS keychain.</p>
+        <div id="intCatalog" class="catalog-grid" aria-label="Integration catalog"></div>
+        <div class="form-grid">
+          <label>Integration <select id="intType"></select></label>
+          <label>Connection name <input id="intName" value="my-integration"></label>
+          <label>Auth type <select id="intAuth"><option>API key (Bearer)</option><option>OAuth 2.0</option>
+            <option>Webhook secret / HMAC signature</option><option>Basic auth</option><option>Database connection string</option>
+            <option>Custom MCP server</option></select></label>
+          <label>Base URL / endpoint <input id="intBaseUrl" placeholder="https://api.example.com/v1"></label>
+          <label>Event / trigger <input id="intEvent" value="new_order"></label>
+        </div>
+        <label>What should it do? <textarea id="intNotes" rows="3" placeholder="When a payment succeeds, send a Slack message and add a CRM row"></textarea></label>
+        <div class="row">
+          <button id="intGenerate" class="btn primary">Generate config</button>
+          <button id="intAskAi" class="btn">🤖 Ask AI for integration plan</button>
+          <button id="intSave" class="btn">💾 Save config JSON (Premium)</button>
+          <button id="intSaveEnv" class="btn">💾 Save .env.example (Premium)</button>
+          <button id="intCopy" class="btn">Copy config (Premium)</button>
+        </div>
+        <div id="intStatus" class="fine" role="status"></div>
+        <pre id="intOutput" aria-label="Integration config"></pre>
+        <p class="hint">⚠ Security: least-privilege scopes, rotate keys, verify webhook signatures, test in sandbox/test mode first
+        (especially PayPal/Razorpay/Paddle), and never commit real secrets to Git.</p>
+      </div>
+
+      <div class="card studio" id="studio-exam">
+        <h3>🎓 Exam Center</h3>
+        <p class="hint">Create an exam from a topic/notes, take it with a timer, auto-grade MCQs, get results, answer key and certificate text.
+        Demo: 5-question in-app preview, no saves. Premium: full exams + save exam/key/results/certificate.
+        Tab-switch warnings and one-attempt are honesty aids, <strong>not cheat-proof</strong>; camera proctoring needs explicit
+        consent + a backend and is a future phase.</p>
+        <div class="form-grid">
+          <label>Subject <input id="examSubject" value="Java Selenium"></label>
+          <label>Level <select id="examLevel"><option>Beginner</option><option>Intermediate</option><option>Advanced</option><option>Interview</option></select></label>
+          <label>Questions <input id="examCount" type="number" min="1" max="50" value="10"></label>
+          <label>Type <select id="examType"><option value="mcq">MCQ (auto-graded)</option><option value="short">Short answer</option><option value="mixed">Mixed</option></select></label>
+          <label>Duration (minutes) <input id="examDuration" type="number" min="1" max="600" value="15"></label>
+          <label>Pass % <input id="examPass" type="number" min="1" max="100" value="60"></label>
+          <label>Candidate name (certificate) <input id="examCandidate" placeholder="Your name"></label>
+          <label><input id="examShuffle" type="checkbox" checked> Shuffle questions &amp; options</label>
+        </div>
+        <label>Notes to generate questions from (optional, one fact per line)
+          <textarea id="examNotes" rows="5" placeholder="Explicit waits poll until a condition is true.&#10;Page Object Model keeps locators in one place."></textarea></label>
+        <div class="row">
+          <button id="examGenerate" class="btn primary">Generate exam</button>
+          <button id="examAskAi" class="btn">🤖 Ask AI (Paid model) for questions</button>
+          <button id="examStart" class="btn">▶ Start exam (one attempt)</button>
+          <button id="examSubmit" class="btn">Submit &amp; grade</button>
+        </div>
+        <div class="row">
+          <button id="examSave" class="btn">💾 Save exam (Premium)</button>
+          <button id="examSaveKey" class="btn">💾 Save answer key (Premium)</button>
+          <button id="examSaveResults" class="btn">💾 Save results + certificate (Premium)</button>
+        </div>
+        <div id="examStatus" class="fine" role="status"></div>
+        <div id="examTimer" class="exam-timer" role="timer"></div>
+        <div id="examTake" aria-label="Exam questions"></div>
+        <div id="examResults" class="doc-preview" aria-label="Exam results"></div>
+        <pre id="examCertificate" aria-label="Certificate text"></pre>
+      </div>
+
+      <div class="card studio" id="studio-assistant">
+        <h3>🗓 Personal Assistant / Day-to-Day <span class="pill">Book appointments &amp; daily tasks</span></h3>
+        <p class="hint"><strong>Access model (honest):</strong> Dark AI can plan, draft and prepare everything here.
+        Actually sending email/messages, booking, paying or deleting needs a <strong>connected account/API/OAuth</strong>
+        (Google Calendar/Gmail, Outlook, WhatsApp/Telegram — backend/desktop phase) <strong>and your approval before each action</strong>.
+        Nothing is ever claimed “booked/sent” without provider confirmation. Every connected action should be written to an audit log.
+        Demo: in-app previews only. Premium: save plans, drafts, .ics calendar invites and audit log.</p>
+        <h4>Task planner</h4>
+        <div class="form-grid">
+          <label>Goal / day plan <input id="asstGoal" value="Plan my day"></label>
+          <label>Date <input id="asstDate" type="date"></label>
+        </div>
+        <label>Tasks (one per line, add time if known) <textarea id="asstTasks" rows="5" placeholder="9:00 Gym&#10;11:00 Call dentist&#10;Buy groceries&#10;Prepare presentation"></textarea></label>
+        <div class="row">
+          <button id="asstPlan" class="btn primary">Generate day plan</button>
+          <button id="asstAskAi" class="btn">🤖 Ask AI to plan</button>
+          <button id="asstSavePlan" class="btn">💾 Save plan (Premium)</button>
+        </div>
+        <h4>To-do &amp; reminders (in-app)</h4>
+        <div class="form-grid">
+          <label>To-do <input id="todoInput" placeholder="e.g. Pay electricity bill"></label>
+          <label>Remind at <input id="todoWhen" type="datetime-local"></label>
+        </div>
+        <div class="row">
+          <button id="todoAdd" class="btn">＋ Add to-do / reminder</button>
+          <button id="todoSave" class="btn">💾 Save to-dos (Premium)</button>
+        </div>
+        <div id="todoList" class="todo-list" aria-label="To-do list"></div>
+        <p class="hint">Reminders fire in-app while Dark AI is open. Phone/email/push reminders need a connected
+        calendar/notification service (backend phase) — add the .ics below to Google/Outlook Calendar for reliable alerts.</p>
+        <h4>Email / message draft (you approve &amp; send)</h4>
+        <div class="form-grid">
+          <label>Type <select id="draftType"><option>Email</option><option>WhatsApp message</option>
+            <option>Telegram message</option><option>Slack message</option><option>SMS</option></select></label>
+          <label>To <input id="draftTo" placeholder="Name / email / phone"></label>
+          <label>Subject (email) <input id="draftSubject" placeholder="Appointment request"></label>
+          <label>Tone <select id="draftTone"><option>Polite</option><option>Professional</option><option>Friendly</option><option>Short &amp; direct</option></select></label>
+        </div>
+        <label>Key points <textarea id="draftPoints" rows="4" placeholder="I need an appointment tomorrow morning&#10;Please confirm price and time"></textarea></label>
+        <div class="row">
+          <button id="draftGenerate" class="btn primary">Generate draft</button>
+          <button id="draftAskAi" class="btn">🤖 Ask AI to draft</button>
+          <button id="draftCopy" class="btn">Copy draft (Premium)</button>
+          <button id="draftSave" class="btn">💾 Save draft (Premium)</button>
+          <button id="draftMailto" class="btn">✉ Open in mail app — you press Send (Premium)</button>
+        </div>
+        <pre id="draftOutput" aria-label="Draft output"></pre>
+        <h4>Appointment booking workflow (doctor / salon / service)</h4>
+        <div class="form-grid">
+          <label>Type <select id="apptType"><option>Doctor</option><option>Salon</option><option>Home service</option>
+            <option>Restaurant</option><option>Office / meeting</option><option>Other</option></select></label>
+          <label>Provider / place <input id="apptProvider" placeholder="e.g. City Dental Clinic"></label>
+          <label>Contact (phone/email/website) <input id="apptContact" placeholder="Phone, email or booking page"></label>
+          <label>Your name <input id="apptName" placeholder="Your full name"></label>
+          <label>Date <input id="apptDate" type="date"></label>
+          <label>Time <input id="apptTime" type="time" value="10:00"></label>
+          <label>Location <input id="apptLocation" placeholder="Address / online"></label>
+          <label>Duration (minutes) <input id="apptDuration" type="number" min="5" max="1440" value="60"></label>
+        </div>
+        <label>Reason / notes <textarea id="apptNotes" rows="3" placeholder="Reason for visit, preferred doctor/stylist, questions to ask"></textarea></label>
+        <div class="row">
+          <button id="apptGenerate" class="btn primary">Generate booking request + call script</button>
+          <button id="apptSaveIcs" class="btn">💾 Save calendar invite .ics (Premium)</button>
+          <button id="apptSaveRequest" class="btn">💾 Save booking request (Premium)</button>
+          <button id="apptCopy" class="btn">Copy request (Premium)</button>
+        </div>
+        <pre id="apptOutput" aria-label="Appointment booking request"></pre>
+        <h4>Calendar event (.ics for Google / Outlook / Apple Calendar)</h4>
+        <div class="form-grid">
+          <label>Event title <input id="calTitle" value="Dark AI reminder"></label>
+          <label>Date <input id="calDate" type="date"></label>
+          <label>Time <input id="calTime" type="time" value="09:00"></label>
+          <label>Duration (minutes) <input id="calDuration" type="number" min="5" max="1440" value="60"></label>
+          <label>Location <input id="calLocation"></label>
+        </div>
+        <label>Notes <textarea id="calNotes" rows="2"></textarea></label>
+        <div class="row">
+          <button id="calGenerate" class="btn">Preview .ics</button>
+          <button id="calSave" class="btn">💾 Save .ics (Premium)</button>
+        </div>
+        <pre id="calOutput" aria-label="Calendar ICS preview"></pre>
+        <div class="row">
+          <button id="auditSave" class="btn">💾 Save audit log (Premium)</button>
+        </div>
+        <div id="auditLog" class="fine" aria-label="Audit log"></div>
+        <div id="asstStatus" class="fine" role="status"></div>
+        <pre id="asstOutput" aria-label="Day plan output"></pre>
+      </div>
+
+      <div class="card studio" id="studio-deals">
+        <h3>🛍 Deals Finder — Shopping, Hotels &amp; Flights <span class="pill">Best &amp; cheapest, honestly</span></h3>
+        <p class="hint"><strong>No fabricated live prices:</strong> the cheapest live deal needs a live search/API/backend/browser check
+        at booking time. Dark AI builds your search plan, deep links to trusted search sites, a comparison table for the
+        live prices you see, a total-cost checklist and a price-alert tracker. Compare the <strong>final total</strong>
+        (taxes, fees, baggage, cancellation) before paying anywhere.</p>
+        <div class="form-grid">
+          <label>I want <select id="dealType"><option value="flight">✈ Flight</option>
+            <option value="hotel">🏨 Hotel</option><option value="shopping">🛍 Shopping product</option></select></label>
+          <label>Product / destination <input id="dealQuery" placeholder="e.g. Goa, or Wireless earbuds under ₹2000"></label>
+          <label>From (flights) <input id="dealFrom" placeholder="e.g. Mumbai"></label>
+          <label>To (flights) <input id="dealTo" placeholder="e.g. Goa"></label>
+          <label>Start / departure date <input id="dealStart" type="date"></label>
+          <label>End / return date <input id="dealEnd" type="date"></label>
+          <label>Travellers / guests <input id="dealPeople" type="number" min="1" max="20" value="2"></label>
+          <label>Budget (total) <input id="dealBudget" type="number" min="0" placeholder="12000"></label>
+          <label>Currency <select id="dealCurrency"><option>INR ₹</option><option>USD $</option><option>EUR €</option><option>AED</option></select></label>
+          <label>Alert me below (target price) <input id="dealAlertPrice" type="number" min="0" placeholder="Target total price"></label>
+        </div>
+        <label>Preferences <textarea id="dealPrefs" rows="3" placeholder="Non-stop, morning flight, free cancellation, near beach, brand, warranty…"></textarea></label>
+        <div class="row">
+          <button id="dealGenerate" class="btn primary">Build search plan + deep links</button>
+          <button id="dealAskAi" class="btn">🤖 Ask AI for deal strategy</button>
+          <button id="dealSave" class="btn">💾 Save search plan (Premium)</button>
+          <button id="dealSaveAlert" class="btn">🔔 Save price-alert tracker (Premium)</button>
+        </div>
+        <div id="dealStatus" class="fine" role="status"></div>
+        <div id="dealLinks" class="deal-links" aria-label="Deal search links"></div>
+        <pre id="dealOutput" aria-label="Deals search plan"></pre>
+        <h4>Compare live prices you found (enter final totals)</h4>
+        <div id="dealCompare" aria-label="Price comparison table"></div>
+        <div class="row"><button id="dealCompareBtn" class="btn">🏆 Find cheapest total</button></div>
+        <div id="dealVerdict" class="fine" role="status"></div>
+      </div>
+
+      <div class="card studio" id="studio-travel">
+        <h3>🧳 Travel Planner — Flight + Hotel + Activities</h3>
+        <p class="hint">Day-by-day itinerary with budget split and booking search links. Prices/availability must be
+        verified live on the booking sites — this planner never invents a live fare or room price.</p>
+        <div class="form-grid">
+          <label>From <input id="travelFrom" placeholder="Mumbai"></label>
+          <label>Destination <input id="travelDest" placeholder="Goa"></label>
+          <label>Start date <input id="travelStart" type="date"></label>
+          <label>End date <input id="travelEnd" type="date"></label>
+          <label>Travellers <input id="travelPeople" type="number" min="1" max="20" value="2"></label>
+          <label>Total budget <input id="travelBudget" type="number" min="0" placeholder="20000"></label>
+          <label>Currency <select id="travelCurrency"><option>INR ₹</option><option>USD $</option><option>EUR €</option><option>AED</option></select></label>
+          <label>Style <select id="travelStyle"><option>Budget</option><option>Comfort</option><option>Luxury</option><option>Family</option><option>Honeymoon</option><option>Business</option></select></label>
+        </div>
+        <label>Interests <textarea id="travelInterests" rows="3" placeholder="Beaches, food, nightlife, temples, shopping, adventure"></textarea></label>
+        <div class="row">
+          <button id="travelGenerate" class="btn primary">Generate itinerary</button>
+          <button id="travelAskAi" class="btn">🤖 Ask AI to plan trip</button>
+          <button id="travelSave" class="btn">💾 Save itinerary (Premium)</button>
+        </div>
+        <div id="travelStatus" class="fine" role="status"></div>
+        <div id="travelLinks" class="deal-links" aria-label="Travel booking links"></div>
+        <pre id="travelOutput" aria-label="Travel itinerary"></pre>
+      </div>
+
+      <div class="card studio" id="studio-everyday">
+        <h3>🌍 Everyday Life Automation <span class="pill">Everything normal people do manually</span></h3>
+        <p class="hint">Pick any daily-life task: Dark AI prepares the plan, draft, checklist, comparison or workflow,
+        tells you exactly what access it needs, and asks your <strong>approval before sending, booking, paying or deleting</strong>.
+        <strong>Honest limits:</strong> physical work (cleaning, cooking, repairs, travel) still needs a person/service;
+        OTP, KYC, bank/government identity steps must be done by you; health help is general wellness, <strong>not diagnosis</strong>;
+        legal drafts need a lawyer to review. Demo: in-app previews. Premium: full workflows + save/download + connected-account actions when available.</p>
+        <div class="form-grid">
+          <label>Search everyday tasks <input id="everySearch" placeholder="e.g. grocery, invoice, medicine, resume, flight"></label>
+          <label>Category <select id="everyCategory"><option value="">All categories</option></select></label>
+        </div>
+        <div id="everyGrid" class="catalog-grid" aria-label="Everyday life templates"></div>
+        <h4 id="everyTitle">Choose a task above</h4>
+        <div id="everyMeta" class="fine" role="status"></div>
+        <label>Your details <textarea id="everyDetails" rows="5" placeholder="Names, dates, budget, preferences, existing text/notes… (never paste passwords, OTPs or full card/bank details)"></textarea></label>
+        <div class="row">
+          <button id="everyGenerate" class="btn primary">Generate workflow / draft</button>
+          <button id="everyAskAi" class="btn">🤖 Ask AI to do it</button>
+          <button id="everySave" class="btn">💾 Save workflow (Premium)</button>
+          <button id="everyCopy" class="btn">Copy (Premium)</button>
+        </div>
+        <div id="everyStatus" class="fine" role="status"></div>
+        <pre id="everyOutput" aria-label="Everyday workflow output"></pre>
       </div>
     </section>
 
@@ -172,6 +620,9 @@
         <label>Anthropic API key (for Claude Sonnet 5.6) <input id="anthropicKey" type="password" autocomplete="off" placeholder="Paste Anthropic key — Sonnet auto-fills; leave blank to keep saved key"></label>
         <button id="testAnthropic" class="btn">Test Anthropic Connection</button>
         <div id="cloudStatus" class="fine" role="status"></div>
+        <label>Image model (Premium AI Image Studio, OpenAI Images API) <input id="imageModel" placeholder="gpt-image-1"></label>
+        <p class="hint">AI image generate/edit uses your saved OpenAI key above (OS keychain, main process only);
+        OpenAI bills your account per image. Demo has no live image API.</p>
         <label>Astra reasoning effort
           <select id="reasoningEffort"><option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select>
         </label>
@@ -212,6 +663,7 @@
             <li>Watermarked previews only · 1 template · 5 memory notes</li>
             <li>Use in the app only — no file downloads, full exports, workspace writes, or command runner</li>
             <li>File attach and voice are Premium only</li>
+            <li>One-Stop Studios previews: code, reports, presentations, image/video, integrations, exams, appointments, deals, everyday life</li>
           </ul>
           <p class="terms"><strong>No refund</strong> on the $10 Demo. Pay before use — chat and tools stay locked until activation.</p>
         </div>
@@ -225,6 +677,8 @@
             <li>Allowlisted commands with your approval</li>
             <li>Website / n8n / mobile / QA generation, every template</li>
             <li>MCP server bundle, unlimited memory, file attach, voice</li>
+            <li>One-Stop Studios full: Code (22 languages), Reports, Presentations, Image/Video, Integrations, Exams, Appointments/Assistant, Deals Finder, Travel, Everyday Life</li>
+            <li>AI image generate/edit via your OpenAI key (provider cost separate); deals/appointments confirmed live with providers</li>
             <li>Priority support</li>
           </ul>
           <p class="terms">Cancel anytime. <strong>No refund for the current period</strong>, unless required by law or the payment provider.</p>
@@ -270,6 +724,7 @@
     </section>
   </main>
 </div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>
 </body>
 </html>

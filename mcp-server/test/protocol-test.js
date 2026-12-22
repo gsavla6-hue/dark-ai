@@ -163,7 +163,8 @@ function pricingOk(text) {
         check("locked: ping", !!ping.result);
         const tools = await srv.rpc("tools/list", {});
         const names = (tools.result.tools || []).map((t) => t.name);
-        check("locked: tools/list count 13", names.length === 13, names.join(","));
+        check("locked: tools/list count 25", names.length === 25, names.join(","));
+        check("locked: one-stop tools listed", ["darkai_code_studio","darkai_create_report","darkai_create_presentation","darkai_image_studio","darkai_create_video_plan","darkai_integration_config","darkai_create_exam","darkai_grade_exam","darkai_plan_day","darkai_create_appointment","darkai_find_deals","darkai_everyday_task"].every((n)=>names.includes(n)), names.join(","));
         const desc = tools.result.tools.map((t) => t.description).join("\n");
         check("locked: tool descriptions show $10/$100, no unpaid tier",
           /\$10/.test(desc) && /\$100\/month/.test(desc) && !/\bfree\b/i.test(desc), desc);
@@ -182,11 +183,41 @@ function pricingOk(text) {
           st.obj.flagshipModels.sonnet.model === "claude-sonnet-5-6" &&
           st.obj.flagshipModels.astra.keyConfigured === false &&
           /not bundled/.test(st.obj.flagshipModels.note), JSON.stringify(st.obj.flagshipModels));
+        check("locked: status one-stop features + honesty", /darkai_code_studio/.test(JSON.stringify(st.obj.oneStopFeatures)) &&
+          /darkai_create_exam/.test(JSON.stringify(st.obj.oneStopFeatures)) && /BYOK/.test(st.obj.oneStopFeatures.note) &&
+          /not cheat-proof/.test(st.obj.oneStopFeatures.note) &&
+          /darkai_plan_day/.test(JSON.stringify(st.obj.oneStopFeatures)) &&
+          /darkai_create_appointment/.test(JSON.stringify(st.obj.oneStopFeatures)) &&
+          /darkai_find_deals/.test(JSON.stringify(st.obj.oneStopFeatures)) &&
+          /NOT booked until provider confirms/.test(JSON.stringify(st.obj.oneStopFeatures)) &&
+          /no fabricated live prices/.test(st.obj.oneStopFeatures.note) &&
+          /approval/.test(st.obj.oneStopFeatures.note) && /audit log/.test(st.obj.oneStopFeatures.note) &&
+          st.obj.oneStopFeatures.everydayLifeAutomation.tool === "darkai_everyday_task" &&
+          ["home_family","money","health","education","work_business","travel","shopping","communication","documents","legal_admin","entertainment","personal"]
+            .every((c) => Array.isArray(st.obj.oneStopFeatures.everydayLifeAutomation.categories[c]) &&
+              st.obj.oneStopFeatures.everydayLifeAutomation.categories[c].length >= 3) &&
+          /OTP\/KYC/.test(st.obj.oneStopFeatures.everydayLifeAutomation.note),
+          JSON.stringify(st.obj.oneStopFeatures));
         const chat = await srv.call("darkai_chat", { message: "hello" });
         check("locked: chat locked with pricing", isErr(chat) && /locked/i.test(toolText(chat)) &&
           pricingOk(toolText(chat)), toolText(chat));
         const calc = await srv.call("darkai_calculate", { expression: "1+1" });
         check("locked: calculate locked", isErr(calc) && /locked/i.test(toolText(calc)));
+        const lockedAppt = await srv.call("darkai_create_appointment",
+          { type: "doctor", provider: "City Clinic", date: "2027-01-10", time: "10:30", outputPath: "appt/request.md" });
+        check("locked: appointment locked, nothing written",
+          isErr(lockedAppt) && /locked/i.test(toolText(lockedAppt)) &&
+          !fs.existsSync(path.join(srv.workspace, "appt", "request.md")), toolText(lockedAppt));
+        const lockedDeals = await srv.call("darkai_find_deals",
+          { category: "flight", origin: "Mumbai", destination: "Goa", outputPath: "deals/plan.md" });
+        check("locked: deals locked, nothing written",
+          isErr(lockedDeals) && /locked/i.test(toolText(lockedDeals)) &&
+          !fs.existsSync(path.join(srv.workspace, "deals", "plan.md")), toolText(lockedDeals));
+        const lockedEveryday = await srv.call("darkai_everyday_task",
+          { category: "money", task: "monthly budget", outputPath: "everyday/budget.md" });
+        check("locked: everyday task locked, nothing written",
+          isErr(lockedEveryday) && /locked/i.test(toolText(lockedEveryday)) &&
+          !fs.existsSync(path.join(srv.workspace, "everyday", "budget.md")), toolText(lockedEveryday));
         const write = await srv.call("darkai_write_file", { path: "x.txt", content: "x" });
         check("locked: write_file locked, nothing written",
           isErr(write) && !fs.existsSync(path.join(srv.workspace, "x.txt")));
@@ -268,9 +299,38 @@ function pricingOk(text) {
           /hello darkai/.test(toolText(read)) && /DEMO PREVIEW/.test(toolText(read)));
         const escape = await srv.call("darkai_read_file", { path: "../state/state.json" });
         check("demo: read_file traversal blocked", isErr(escape), toolText(escape));
+        const demoCode = await srv.call("darkai_code_studio", { language: "rust", action: "generate", task: "hello", outputPath: "code/main.rs" });
+        check("demo: code studio watermarked preview, no write", /DEMO PREVIEW/.test(toolText(demoCode)) && /rust/.test(toolText(demoCode)) && !fs.existsSync(path.join(srv.workspace, "code", "main.rs")), toolText(demoCode));
+        const demoImg = await srv.call("darkai_image_studio", { prompt: "a cat", live: true });
+        check("demo: live image API locked, no fake image", isErr(demoImg) && /Live image generation is Full Paid only/.test(toolText(demoImg)), toolText(demoImg));
+        const demoExam = await srv.call("darkai_create_exam", { subject: "Maths", count: 3, outputPath: "exam.md" });
+        check("demo: exam watermarked preview, no write", /DEMO PREVIEW/.test(toolText(demoExam)) && !fs.existsSync(path.join(srv.workspace, "exam.md")), toolText(demoExam));
+        const demoDay = await srv.call("darkai_plan_day",
+          { tasks: [{ title: "Pay rent", priority: "high" }, "Gym"], includeDrafts: true, outputPath: "day/plan.md" });
+        check("demo: day plan watermarked preview, no write",
+          /DEMO PREVIEW/.test(toolText(demoDay)) && /Day Plan/.test(toolText(demoDay)) &&
+          !fs.existsSync(path.join(srv.workspace, "day", "plan.md")), toolText(demoDay));
+        const demoAppt = await srv.call("darkai_create_appointment",
+          { type: "doctor", provider: "City Clinic", date: "2027-01-10", time: "10:30", contact: "clinic@example.com", outputPath: "appt/request.md" });
+        check("demo: appointment preview says NOT BOOKED, no .ics/request write",
+          /DEMO PREVIEW/.test(toolText(demoAppt)) && /NOT BOOKED/.test(toolText(demoAppt)) &&
+          !fs.existsSync(path.join(srv.workspace, "appt", "request.md")) &&
+          !fs.existsSync(path.join(srv.workspace, "appt", "request.ics")), toolText(demoAppt));
+        const demoDeals = await srv.call("darkai_find_deals",
+          { category: "hotel", destination: "Goa", checkIn: "2027-01-10", checkOut: "2027-01-12", budget: 8000, currency: "INR", travellers: 2, outputPath: "deals/plan.md" });
+        check("demo: deals preview, no fabricated live prices, no write",
+          /DEMO PREVIEW/.test(toolText(demoDeals)) && /No live prices/.test(toolText(demoDeals)) &&
+          !fs.existsSync(path.join(srv.workspace, "deals", "plan.md")) &&
+          !fs.existsSync(path.join(srv.workspace, "deals", "plan-alerts.json")), toolText(demoDeals));
+        const demoEveryday = await srv.call("darkai_everyday_task",
+          { category: "home_family", task: "weekly grocery list and meal plan", outputPath: "everyday/home.md" });
+        check("demo: everyday task watermarked preview, approval step, no write",
+          /DEMO PREVIEW/.test(toolText(demoEveryday)) && /Everyday Life Automation/.test(toolText(demoEveryday)) &&
+          /Approval step/.test(toolText(demoEveryday)) &&
+          !fs.existsSync(path.join(srv.workspace, "everyday", "home.md")), toolText(demoEveryday));
         const st2 = await status(srv);
         check("demo: calls counted (status exempt), remaining decremented",
-          st2.obj.remainingDemoCalls < 50 && st2.obj.remainingDemoCalls >= 38,
+          st2.obj.remainingDemoCalls < 50 && st2.obj.remainingDemoCalls >= 30,
           String(st2.obj.remainingDemoCalls));
       } finally { await srv.close(); }
     }
@@ -379,6 +439,117 @@ function pricingOk(text) {
         check("paid: memory beyond demo cap 5", /Remembered/.test(toolText(remember)), toolText(remember));
         const recall = await srv.call("darkai_recall", { query: "sixth" });
         check("paid: recall", /sixth note/.test(toolText(recall)));
+        const code = await srv.call("darkai_code_studio", { language: "python", action: "generate", task: "hello", outputPath: "code/main.py" });
+        check("paid: code studio full + file written", /Code Studio/.test(toolText(code)) && fs.existsSync(path.join(srv.workspace, "code", "main.py")) && !/DEMO PREVIEW/.test(toolText(code)), toolText(code));
+        const codeLang = await srv.call("darkai_code_studio", { language: "solidity", action: "test", task: "token" });
+        check("paid: code studio solidity/test", /solidity/.test(toolText(codeLang)) && /Test scaffold/.test(toolText(codeLang)));
+        const report = await srv.call("darkai_create_report", { title: "Sales Report", audience: "managers", sections: ["Summary","Findings"], notes: "Q1 up", outputPath: "report.md" });
+        check("paid: report generated + written", /# Sales Report/.test(toolText(report)) && fs.readFileSync(path.join(srv.workspace, "report.md"), "utf8").includes("Sales Report"));
+        const pres = await srv.call("darkai_create_presentation", { topic: "Dark AI", slides: 5, audience: "students", outputPath: "deck.html" });
+        check("paid: presentation outline + HTML deck written, PPTX honest note", /Presentation outline/.test(toolText(pres)) && /PPTX/.test(toolText(pres)) && fs.readFileSync(path.join(srv.workspace, "deck.html"), "utf8").includes("ArrowRight"));
+        const img = await srv.call("darkai_image_studio", { prompt: "a premium watch", outputPath: "image-prompt.md" });
+        check("paid: image studio prompt/config + written, BYOK honest", /Image Studio/.test(toolText(img)) && /OPENAI_API_KEY/.test(toolText(img)) && fs.existsSync(path.join(srv.workspace, "image-prompt.md")));
+        const imgLive = await srv.call("darkai_image_studio", { prompt: "a watch", live: true });
+        check("paid: live image without key = clear error, no fake image", isErr(imgLive) && /OPENAI_API_KEY/.test(toolText(imgLive)) && /No fake image/.test(toolText(imgLive)), toolText(imgLive));
+        const vid = await srv.call("darkai_create_video_plan", { topic: "Product launch", durationSeconds: 60, outputPath: "video/plan.md" });
+        check("paid: video plan script/storyboard/SRT/ffmpeg + files", /storyboard/.test(toolText(vid)) && /ffmpeg/.test(toolText(vid)) && fs.existsSync(path.join(srv.workspace, "video", "plan.md")) && fs.existsSync(path.join(srv.workspace, "video", "plan.srt")), toolText(vid));
+        const integ = await srv.call("darkai_integration_config", { service: "slack", outputPath: "integrations/slack.json" });
+        check("paid: integration config + security warnings + written", /Integrations Hub/.test(toolText(integ)) && /Never paste secrets/.test(toolText(integ)) && fs.existsSync(path.join(srv.workspace, "integrations", "slack.json")));
+        const exam = await srv.call("darkai_create_exam", { subject: "Science", level: "school", count: 4, type: "mcq", durationMinutes: 30, passPercent: 50, outputPath: "exam/science.md" });
+        check("paid: exam + separate answer key written", /Exam: Science/.test(toolText(exam)) && /Answer key/.test(toolText(exam)) && fs.existsSync(path.join(srv.workspace, "exam", "science.md")) && fs.existsSync(path.join(srv.workspace, "exam", "science-answer-key.md")), toolText(exam));
+        const grade = await srv.call("darkai_grade_exam", { subject: "Science", studentName: "Asha", passPercent: 50,
+          questions: [{question:"Q1",answer:"A"},{question:"Q2",answer:"B"},{question:"Q3",answer:"C"},{question:"Q4",answer:"D"}],
+          studentAnswers: ["A","B","A","D"], outputPath: "exam/result.md" });
+        check("paid: exam grading score/pass/feedback/certificate + written", /Score: 3\/4 \(75%\)/.test(toolText(grade)) && /Result: PASS/.test(toolText(grade)) && /Certificate/.test(toolText(grade)) && fs.existsSync(path.join(srv.workspace, "exam", "result.md")), toolText(grade));
+        const gradeFail = await srv.call("darkai_grade_exam", { passPercent: 50, answerKey: ["A","B"], studentAnswers: ["B","A"] });
+        check("paid: exam grading fail path", /Result: FAIL/.test(toolText(gradeFail)), toolText(gradeFail));
+        const day = await srv.call("darkai_plan_day",
+          { date: "2027-01-10", tasks: [{ title: "Pay rent", priority: "high", time: "10:00" },
+            { title: "Gym", priority: "low" }, "Call bank"],
+            includeDrafts: true, draftRequests: ["rent payment update to landlord"], outputPath: "day/plan.md" });
+        check("paid: day plan schedule/to-do/reminders/drafts + written, approval note",
+          /Day Plan/.test(toolText(day)) && /To-do checklist/.test(toolText(day)) &&
+          /Reminders to set/.test(toolText(day)) && /nothing has been sent/.test(toolText(day)) &&
+          /approval before sending, booking, paying or deleting/.test(toolText(day)) &&
+          !/DEMO PREVIEW/.test(toolText(day)) &&
+          fs.readFileSync(path.join(srv.workspace, "day", "plan.md"), "utf8").includes("Pay rent"), toolText(day));
+        const appt = await srv.call("darkai_create_appointment",
+          { type: "doctor", provider: "City Clinic", date: "2027-01-10", time: "10:30",
+            contact: "clinic@example.com", notes: "Bring reports", name: "Asha", outputPath: "appt/request.md" });
+        const icsBody = fs.existsSync(path.join(srv.workspace, "appt", "request.ics")) ?
+          fs.readFileSync(path.join(srv.workspace, "appt", "request.ics"), "utf8") : "";
+        check("paid: appointment request + call script + draft + checklist, NOT BOOKED",
+          /NOT BOOKED/.test(toolText(appt)) && /Call script/.test(toolText(appt)) &&
+          /Confirmation checklist/.test(toolText(appt)) && /confirmation number/.test(toolText(appt)) &&
+          /connected service\/API\/OAuth/.test(toolText(appt)) && !/DEMO PREVIEW/.test(toolText(appt)), toolText(appt));
+        check("paid: appointment .ics + request files written, valid VEVENT + alarms",
+          /BEGIN:VCALENDAR/.test(icsBody) && /BEGIN:VEVENT/.test(icsBody) &&
+          /DTSTART:20270110T/.test(icsBody) && /TRIGGER:-P1D/.test(icsBody) && /TRIGGER:-PT1H/.test(icsBody) &&
+          fs.readFileSync(path.join(srv.workspace, "appt", "request.md"), "utf8").includes("City Clinic"), icsBody);
+        const dealsFlight = await srv.call("darkai_find_deals",
+          { category: "flight", origin: "Mumbai", destination: "Goa", departDate: "2027-01-10",
+            returnDate: "2027-01-12", budget: 12000, currency: "INR", travellers: 2, outputPath: "deals/flight.md" });
+        check("paid: flight deals deep links + comparison + total-cost + no fake prices",
+          /google\.com\/travel\/flights/.test(toolText(dealsFlight)) &&
+          /skyscanner\.com/.test(toolText(dealsFlight)) && /expedia\.com/.test(toolText(dealsFlight)) &&
+          /Comparison table/.test(toolText(dealsFlight)) && /Total-cost checklist/.test(toolText(dealsFlight)) &&
+          /Baggage/.test(toolText(dealsFlight)) && /Cancellation/.test(toolText(dealsFlight)) &&
+          /No live prices or availability are shown here, and none are fabricated/.test(toolText(dealsFlight)) &&
+          /live search\/API\/backend\/browser check at booking time/.test(toolText(dealsFlight)) &&
+          !/DEMO PREVIEW/.test(toolText(dealsFlight)), toolText(dealsFlight));
+        const alertsBody = fs.existsSync(path.join(srv.workspace, "deals", "flight-alerts.json")) ?
+          fs.readFileSync(path.join(srv.workspace, "deals", "flight-alerts.json"), "utf8") : "";
+        check("paid: deals plan + price-alert tracker JSON written",
+          fs.existsSync(path.join(srv.workspace, "deals", "flight.md")) &&
+          JSON.parse(alertsBody).category === "flight" &&
+          /No live prices are stored/.test(alertsBody), alertsBody);
+        const dealsHotel = await srv.call("darkai_find_deals",
+          { category: "hotel", destination: "Goa", checkIn: "2027-01-10", checkOut: "2027-01-12", travellers: 2 });
+        check("paid: hotel deals Booking/Agoda/Expedia search links",
+          /booking\.com\/searchresults\.html\?ss=Goa/.test(toolText(dealsHotel)) &&
+          /agoda\.com\/search/.test(toolText(dealsHotel)) && /expedia\.com\/Hotel-Search/.test(toolText(dealsHotel)),
+          toolText(dealsHotel));
+        const dealsShop = await srv.call("darkai_find_deals",
+          { category: "shopping", product: "wireless headphones", budget: 3000, currency: "INR" });
+        check("paid: shopping deals Amazon/Flipkart search links, encoded query",
+          /amazon\.in\/s\?k=wireless%20headphones/.test(toolText(dealsShop)) &&
+          /flipkart\.com\/search\?q=wireless%20headphones/.test(toolText(dealsShop)), toolText(dealsShop));
+        const dealsTravel = await srv.call("darkai_find_deals",
+          { category: "travel", origin: "Mumbai", destination: "Goa", departDate: "2027-01-10",
+            returnDate: "2027-01-12", checkIn: "2027-01-10", checkOut: "2027-01-12", travellers: 2 });
+        check("paid: travel deals flight+hotel links + itinerary skeleton",
+          /Travel itinerary skeleton/.test(toolText(dealsTravel)) &&
+          /google\.com\/travel\/flights/.test(toolText(dealsTravel)) &&
+          /booking\.com/.test(toolText(dealsTravel)), toolText(dealsTravel));
+        const everydayMoney = await srv.call("darkai_everyday_task",
+          { category: "money", task: "monthly budget", details: "rent due on the 5th",
+            outputPath: "everyday/budget.md" });
+        check("paid: everyday money step plan/template/access/approval/output + written + disclaimer",
+          /Everyday Life Automation — Money/.test(toolText(everydayMoney)) &&
+          /Step plan/.test(toolText(everydayMoney)) && /Ready template/.test(toolText(everydayMoney)) &&
+          /Access \/ permission needed/.test(toolText(everydayMoney)) &&
+          /Approval step/.test(toolText(everydayMoney)) && /Output you get/.test(toolText(everydayMoney)) &&
+          /not financial advice/.test(toolText(everydayMoney)) && /OTP/.test(toolText(everydayMoney)) &&
+          !/DEMO PREVIEW/.test(toolText(everydayMoney)) &&
+          fs.readFileSync(path.join(srv.workspace, "everyday", "budget.md"), "utf8").includes("monthly budget"),
+          toolText(everydayMoney));
+        const everydayHealth = await srv.call("darkai_everyday_task",
+          { category: "health", task: "medicine reminder list" });
+        check("paid: everyday health disclaimer, medical decisions stay with doctor",
+          /not medical advice/.test(toolText(everydayHealth)) &&
+          /Medical decisions remain with you and your doctor/.test(toolText(everydayHealth)) &&
+          /Examples in this category/.test(toolText(everydayHealth)), toolText(everydayHealth));
+        const everydayLegal = await srv.call("darkai_everyday_task",
+          { category: "legal_admin", task: "passport renewal checklist" });
+        check("paid: everyday legal/admin disclaimer + OTP/KYC/physical presence limits",
+          /not legal advice/.test(toolText(everydayLegal)) &&
+          /government\/bank OTP, KYC/i.test(toolText(everydayLegal)) &&
+          /Physical presence stays yours/.test(toolText(everydayLegal)), toolText(everydayLegal));
+        const everydayEdu = await srv.call("darkai_everyday_task",
+          { category: "education", task: "exam revision timetable", details: "maths and science" });
+        check("paid: everyday education plan with category examples",
+          /Education/.test(toolText(everydayEdu)) && /study timetable/.test(toolText(everydayEdu)),
+          toolText(everydayEdu));
         let unlimited = true;
         for (let i = 0; i < 55; i++) {
           const r = await srv.call("darkai_calculate", { expression: "2+2" });

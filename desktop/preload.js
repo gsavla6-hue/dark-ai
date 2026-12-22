@@ -21,5 +21,9 @@ contextBridge.exposeInMainWorld("darkai", {
   clearMemory: () => ipcRenderer.invoke("memory:clear"),
   saveExport: (name, content) => ipcRenderer.invoke("export:save", name, content),
   openExternal: (url) => ipcRenderer.invoke("shell:open", url),
-  copyText: (text) => ipcRenderer.invoke("clipboard:write", text)
+  copyText: (text) => ipcRenderer.invoke("clipboard:write", text),
+  generateImage: (req) => ipcRenderer.invoke("image:generate", req),
+  editImage: (req) => ipcRenderer.invoke("image:edit", req),
+  writeWorkspaceBinary: (rel, base64) => ipcRenderer.invoke("workspace:writeBinary", rel, base64),
+  saveExportBinary: (name, base64) => ipcRenderer.invoke("export:saveBinary", name, base64)
 });

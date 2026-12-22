@@ -119,3 +119,35 @@ do not send secrets or private files you would not send to that provider.
    put in the repo, or logged. Never share your key in chat/email.
    Web browser-direct calls can expose the key in the browser and may hit
    CORS (especially Anthropic) — desktop app or Dark AI backend is preferred.
+
+## One-Stop Studios architecture (Phase 1 web, Phase 2 backend)
+
+Phase 1 (this static web app, no CDN): Code Studio, Report/Presentation
+generators, Image Studio (local canvas editor + Paid BYOK Images API
+attempt), Video Studio (storyboard/SRT/ffmpeg), Integrations Hub (config
+generator), Exam Center (local generation, timer, MCQ grading), Personal
+Assistant (local tasks/reminders, drafts, appointment pack + `.ics`),
+Deals Finder (search deep-links + comparison template + local alerts) and
+Travel Planner. Chat intent routing reuses these generators as artifact
+cards. Demo = watermarked previews/no downloads/no live APIs; Paid = full
+downloads + BYOK/backend.
+
+Phase 2 backend responsibilities: server-held provider keys and credit
+caps for Astra/Sonnet/image/video APIs; OAuth connectors (Google
+Calendar/Gmail/Drive, Outlook, GitHub, Slack, WhatsApp/Telegram, CRM) with
+per-service consent, approval cards before send/book/pay/delete, and audit
+logs; live deals search/price monitoring and booking APIs; exam
+proctoring only with explicit consent (camera) — never marketed as
+cheat-proof; integration secret storage, webhook signature verification,
+retries and rate limits. Integrations, booking and live cheapest prices
+are impossible without user access, live data and provider confirmation.
+
+## Everyday Life Automation + UI (web)
+
+Template registry (`EVERYDAY_TEMPLATES`) renders searchable/filterable
+cards; selection builds a workflow pack (does/access/approval/output/
+steps/limits) and loads the prompt into chat + assistant. UI polish:
+inline SVG feature-card icons, feature search, toasts from status
+updates, large touch targets, Demo/Paid badges, prominent PayPal QR,
+responsive/accessible/reduced-motion CSS — no CDN, no ID or pricing
+changes.

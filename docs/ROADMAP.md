@@ -75,3 +75,30 @@ do not send secrets or private files you would not send to that provider.
    put in the repo, or logged. Never share your key in chat/email.
    Web browser-direct calls can expose the key in the browser and may hit
    CORS (especially Anthropic) — desktop app or Dark AI backend is preferred.
+
+## One-Stop update (web, now)
+
+Shipped in the web app: Code Studio (all major languages), Report
+Generator, Presentation Generator (HTML deck; PPTX via import), Image
+Studio (prompt + local editor + Paid BYOK Images API), Video Studio
+(storyboard/SRT/ffmpeg + provider presets), Integrations Hub (config +
+`.env` generator), Exam Center (create/conduct/grade, Demo 5-question cap),
+Personal Assistant (tasks/reminders/drafts/appointment workflow + `.ics`),
+Deals Finder (shopping/hotel/flight search links + comparison + alerts)
+and Travel Planner — all under the existing locks: Demo $10/1 day/no
+refund previews only; Paid $100/month full generators/downloads, provider
+API costs separate (BYOK/backend).
+
+Next (backend): OAuth connectors + approvals/audit for real
+sending/booking, live deals/price monitoring + booking APIs, hosted
+image/video generation with credits, consent-based exam proctoring,
+native PPTX export, server-side entitlement enforcement.
+
+## Everyday Life + UI polish (web, now)
+
+Shipped: Everyday Life Automation hub (36 templates, search/filter,
+click-to-load prompt/workflow, Paid pack download, Demo preview) and a
+premium UI polish pass (feature cards + SVG icons, feature search,
+toasts, big buttons, badges, prominent PayPal QR, responsive/accessible).
+Next: backend connectors so approved everyday actions can actually
+send/book/pay through the user's connected services, with audit logs.

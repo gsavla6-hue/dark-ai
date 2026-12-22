@@ -131,3 +131,48 @@ do not send secrets or private files you would not send to that provider.
    put in the repo, or logged. Never share your key in chat/email.
    Web browser-direct calls can expose the key in the browser and may hit
    CORS (especially Anthropic) — desktop app or Dark AI backend is preferred.
+
+## One-Stop Studios API surface (web)
+
+- **Code/Report/Presentation/Exam/Assistant/Deals/Travel generators** run
+  locally in the browser (templates/structured generation). Richer AI
+  output is a prompt routed through the existing BYOK chat path
+  (GPT-6.3 Astra `gpt-6.3-astra`, Claude Sonnet 5.6 `claude-sonnet-5-6`,
+  or a local OpenAI-compatible endpoint) — Paid only.
+- **Image Studio (Paid BYOK):** `POST https://api.openai.com/v1/images/generations`
+  (JSON: model/prompt/size) and `POST /v1/images/edits` (multipart image +
+  prompt), `Authorization: Bearer <your key>`. Browser-direct calls expose
+  the key in this browser and may hit CORS; backend/desktop preferred.
+  Provider bills the key owner. Demo has no live image API.
+- **Video Studio:** storyboard/SRT/ffmpeg are generated locally; AI video
+  rendering needs a provider API (OpenAI/Runway/Pika/Luma) via BYOK/backend
+  or local ffmpeg/Stable Diffusion. No video is rendered by this page.
+- **Integrations Hub:** generates config JSON + `.env` template only
+  (API key/OAuth/webhook secret placeholders — never real secrets).
+  Connecting requires the user's own credentials/OAuth consent in a
+  backend/n8n/secret manager, least-privilege scopes, signature
+  verification for webhooks, and sandbox testing first.
+- **Assistant/appointments:** drafts, booking requests, call scripts and
+  `.ics` invites are generated locally. Sending/booking requires connected
+  Google Calendar/Gmail, Outlook, WhatsApp/Telegram or provider APIs via
+  OAuth in the backend, user approval before send/book/pay/delete, audit
+  logging, and provider confirmation before anything is called "booked".
+- **Deals Finder:** search deep-links only (Google Flights, Skyscanner,
+  Booking.com, Agoda, Expedia, Amazon, Flipkart). Live cheapest
+  price/availability requires a live search/API/backend/browser check at
+  booking time; compare total cost incl. taxes/fees/baggage/cancellation.
+- Pricing locks unchanged: Demo $10/1 day/no refund (previews, no
+  downloads, no live flagship/image/video APIs); Paid $100/month (full
+  generators/downloads, BYOK/backend provider costs separate). PayPal
+  `gsavla1234@gmail.com`. No secrets in code.
+
+## Everyday Life Automation (web)
+
+36 local templates (home, money, health, education, work, travel,
+shopping, communication, documents, legal/admin, entertainment,
+personal) with search/filter; selecting one loads a prompt/workflow into
+chat/assistant. No new API calls: connected actions still require
+per-service OAuth/API access in the backend, approval before
+send/book/pay/delete, and provider confirmation. OTP/KYC, physical
+presence and medical/legal/financial decisions stay with the
+user/professional. Demo preview; Paid workflow-pack download.

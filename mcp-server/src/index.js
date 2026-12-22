@@ -28,7 +28,7 @@ const PAYPAL_EMAIL = "gsavla1234@gmail.com";
 const ACTIVATION_EMAIL = "gsavla6@gmail.com";
 const PAYMENT_TEXT = [
   "### 💳 How to pay (manual activation)",
-  "1. Pay via **PayPal to " + PAYPAL_EMAIL + "** — Demo **$10 one-time** or Full Paid **$100/month**.",
+  "1. Pay via **PayPal to " + PAYPAL_EMAIL + "** (or scan the official PayPal QR scanner shown in the Dark AI website/app payment section; check recipient name before paying) — Demo **$10 one-time** or Full Paid **$100/month**.",
   "2. In the PayPal note include: **your buyer email, the plan (Demo $10 or Paid $100/month), and your Dark AI username/email**.",
   "3. Email the **receipt/screenshot + PayPal transaction ID** to **" + ACTIVATION_EMAIL + "** for manual activation / license key issue.",
   "4. Activation is **manual, after payment verification** — it is not instant. " +
@@ -43,13 +43,14 @@ const PRICE_TEXT = [
   "### [ DEMO — $10 one-time ]",
   "- **Valid 1 day only** (24 hours from activation), **50 total** tool/chat calls in that day.",
   "- Use only, watermarked previews — **NO full downloads, no full exports, no file writes**.",
-  "- Offline demo brain / limited local model, max " + DEMO_MEMORY_LIMIT + " memory notes. NO live GPT-6.3 Astra / Claude Sonnet 5.6 in Demo.",
+  "- Offline demo brain / limited local model, max " + DEMO_MEMORY_LIMIT + " memory notes. NO live GPT-6.3 Astra / Claude Sonnet 5.6, image or video APIs in Demo; one-stop tools are watermarked preview/in-app only.",
   "- **NO REFUND** on the Demo.",
   "",
   "### [ FULL PAID — $100/month ] ★ Premium",
   "- All tools, **all downloads and full exports**, local + configured cloud models, unlimited calls and memory.",
   "- 💎 Flagships unlocked: **GPT-6.3 Astra** (`gpt-6.3-astra`, 1.05M context, multimodal, reasoning low–max, persistent up to 24h via Responses API/backend, API $8/$40 per 1M — expensive) + **Claude Sonnet 5.6** (`claude-sonnet-5-6`, 1M context, adaptive thinking, API $2/$10 per 1M). Proprietary API models: not bundled, not offline, not unlimited — Paid + your OPENAI_API_KEY / ANTHROPIC_API_KEY (provider bills you) or backend credits.",
   "- File writes when `DARKAI_WORKSPACE` is set and `DARKAI_ALLOW_WRITE=1`.",
+  "- One-stop tools: Code Studio (all major languages), reports, presentations, Image Studio, Video Studio plan, Integrations Hub, Exam Center, Personal Assistant (day plans/reminders/drafts), Appointments (booking request + calendar .ics), Deals Finder (shopping/hotel/flight/travel search plans) and Everyday Life Automation (home/family, money, health, education, work/business, travel, shopping, communication, documents, legal/admin, entertainment, personal). Physical presence, government/bank OTP/KYC and medical/legal/financial decisions remain with you/professionals. Image/video live generation needs your provider API key (BYOK, provider bills separately) or local tools (ffmpeg/Stable Diffusion); integrations need your keys/OAuth/webhooks/permissions. Actual appointment booking/sending/paying only via a connected service/API/OAuth with your approval — never booked until the provider confirms. Deals show no fabricated live prices; the live cheapest price needs a live search/API/backend/browser check at booking time.",
   "- Cancel anytime; **no refund for the current period** unless required by law or the payment provider.",
   "",
   PAYMENT_TEXT
@@ -496,6 +497,14 @@ function offlineBrain(message, mode) {
     return label + "Plan: 1) Fix CV to target role keywords. 2) Apply daily on LinkedIn/Bayt/GulfTalent/Naukri. " +
       "3) Prepare Selenium/API/SQL interview answers. 4) Track every application. Use darkai_plan for a checklist.";
   }
+  if (/appointment|book.*(doctor|salon|service)|doctor|salon/.test(q)) return label +
+    "Use darkai_create_appointment (type, provider, date, time, contact) for a booking request pack: call script, email draft, calendar .ics, reminders and a confirmation checklist. It is NOT booked until the provider confirms; actual booking/sending/paying needs a connected service/API/OAuth plus your approval. Demo preview only; Paid saves the .ics + request files.";
+  if (/deal|cheapest|flight|hotel|travel|shopping|buy/.test(q)) return label +
+    "Use darkai_find_deals (category shopping/hotel/flight/travel, product/destination, dates, budget, travellers) for a search plan with deep-link searches, a comparison table, total-cost checklist and price-alert tracker. No live prices are fabricated; the live cheapest price needs a live search at booking time. Demo preview only; Paid saves the plan/alerts.";
+  if (/plan my day|day plan|to-do|todo|reminder|daily task/.test(q)) return label +
+    "Use darkai_plan_day with your tasks/priorities for a day plan, to-do list, reminders and optional email/message drafts (drafts are not sent without your connected account + approval). Demo preview only; Paid saves the plan.";
+  if (/everyday|daily life|grocery|budget|bill|study|homework|document|legal|health|family|chore/.test(q)) return label +
+    "Use darkai_everyday_task with a category (home_family, money, health, education, work_business, travel, shopping, communication, documents, legal_admin, entertainment, personal) and your task for a step plan, ready template, access needed and an approval step before sending/booking/paying. Physical presence, government/bank OTP/KYC and medical/legal/financial decisions remain yours/professionals'. Demo preview only; Paid saves the plan.";
   if (/remember/.test(q)) return label + "Use darkai_remember to save a local memory note, darkai_recall to read notes back.";
   if (/hello|hi\b|hey/.test(q)) {
     return label + "Hello — DARK AI MCP is running offline. Ask me to plan, build a website, create an n8n agent, " +
@@ -788,6 +797,548 @@ function writeWorkspaceFile(rel, content) {
   return target;
 }
 
+
+/* ---------------- one-stop generators ---------------- */
+const CODE_LANGUAGES = ["python","java","javascript","typescript","c","c++","c#","go","rust","php","ruby","kotlin","swift","dart","sql","html-css","groovy-katalon","selenium","shell","powershell","r","matlab","solidity"];
+const CODE_TEMPLATES = {
+  "python": "def main():\n    print('Hello from Dark AI')\n\nif __name__ == '__main__':\n    main()\n",
+  "java": "public class Main {\n  public static void main(String[] args) {\n    System.out.println(\"Hello from Dark AI\");\n  }\n}\n",
+  "javascript": "function main() { console.log('Hello from Dark AI'); }\nmain();\n",
+  "typescript": "function main(): void { console.log('Hello from Dark AI'); }\nmain();\n",
+  "c": "#include <stdio.h>\nint main(void){ printf(\"Hello from Dark AI\\n\"); return 0; }\n",
+  "c++": "#include <iostream>\nint main(){ std::cout << \"Hello from Dark AI\\n\"; return 0; }\n",
+  "c#": "using System;\nclass Program { static void Main(){ Console.WriteLine(\"Hello from Dark AI\"); } }\n",
+  "go": "package main\nimport \"fmt\"\nfunc main(){ fmt.Println(\"Hello from Dark AI\") }\n",
+  "rust": "fn main(){ println!(\"Hello from Dark AI\"); }\n",
+  "php": "<?php\necho \"Hello from Dark AI\\n\";\n",
+  "ruby": "puts 'Hello from Dark AI'\n",
+  "kotlin": "fun main(){ println(\"Hello from Dark AI\") }\n",
+  "swift": "print(\"Hello from Dark AI\")\n",
+  "dart": "void main(){ print('Hello from Dark AI'); }\n",
+  "sql": "-- Dark AI SQL starter\nSELECT 'Hello from Dark AI' AS message;\n",
+  "html-css": "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><style>body{font-family:system-ui}</style></head><body><h1>Hello from Dark AI</h1></body></html>\n",
+  "groovy-katalon": "// Katalon Studio (Groovy) starter\nprintln 'Hello from Dark AI'\n// Use WebUI keywords / CustomKeywords; keep Jira/Xray tokens in Katalon variables, never hardcode secrets.\n",
+  "selenium": null, // filled from codeSnippet below at runtime
+  "shell": "#!/usr/bin/env bash\nset -euo pipefail\necho \"Hello from Dark AI\"\n",
+  "powershell": "Write-Host \"Hello from Dark AI\"\n",
+  "r": "cat(\"Hello from Dark AI\\n\")\n",
+  "matlab": "disp('Hello from Dark AI')\n",
+  "solidity": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\ncontract DarkAI { string public message = \"Hello from Dark AI\"; }\n"
+};
+function buildCodeStudio(args) {
+  const language = String(args.language || "python").toLowerCase();
+  const action = String(args.action || "generate").toLowerCase();
+  const task = String(args.task || args.prompt || "starter program");
+  const template = language === "selenium" ? codeSnippet("selenium") : (CODE_TEMPLATES[language] || CODE_TEMPLATES.python);
+  const lines = ["# Dark AI Code Studio — " + language + " (" + action + ")", "", "Task: " + task, ""];
+  if (action === "explain") lines.push("## Explanation guide", "- Read the entry point first, then data flow, inputs/outputs, and error paths.", "- Ask darkai_chat (Paid flagship/local model) for a line-by-line explanation of your pasted code.", "", "## Your code", "```", String(args.code || "(no code supplied)"), "```", "");
+  else if (action === "debug") lines.push("## Debug checklist", "- Reproduce with the smallest input; capture the exact error + stack trace.", "- Check null/empty inputs, types, async timing, and environment/config.", "- Add one log/assert at a time; fix root cause, then add a regression test.", "", "## Your code / error", "```", String(args.code || "") + "\n" + String(args.error || ""), "```", "");
+  else if (action === "convert") lines.push("Convert to: " + String(args.targetLanguage || "(set targetLanguage)"), "- Keep behaviour identical; translate types, error handling and libraries idiomatically.", "- Run the same tests before and after conversion.", "", "## Source code", "```", String(args.code || "(no code supplied)"), "```", "");
+  else if (action === "test") lines.push("## Test scaffold guidance", "- Cover happy path, edge cases (empty, boundary, invalid), and failure paths.", "- Use the native test framework for " + language + " (pytest/JUnit/Jest/go test/cargo test/etc.).", "- Mock network/files; assert outputs and errors, not implementation details.", "");
+  lines.push("## Starter template (" + language + ")", "```" + language, template, "```", "",
+    "Next: describe the exact feature for full generation via darkai_chat with a Paid flagship/local model. Review and test generated code before production use; never hardcode secrets/API keys.");
+  return lines.join("\n");
+}
+function asArray(v) { return Array.isArray(v) ? v : (v ? String(v).split(/\n|;/).map((x)=>x.trim()).filter(Boolean) : []); }
+function buildReport(args) {
+  const title = String(args.title || "Dark AI Report");
+  const audience = String(args.audience || "general audience");
+  const sections = asArray(args.sections).length ? asArray(args.sections) : ["Executive summary","Background","Findings","Analysis","Recommendations","Next steps"];
+  const notes = String(args.notes || "");
+  let out = "# " + title + "\n\n- Audience: " + audience + "\n- Date: " + new Date().toISOString().slice(0,10) + "\n- Prepared with Dark AI\n";
+  if (notes) out += "\n## Source notes\n" + notes + "\n";
+  sections.forEach((sec, i) => { out += "\n## " + (i+1) + ". " + sec + "\n\n" +
+    (i === 0 ? "Summary for " + audience + ": state the purpose, key result, and decision needed in 3-5 lines.\n" :
+     "- Key points for " + sec + " (add evidence, numbers, and sources).\n- Risks / unknowns and how they will be checked.\n"); });
+  out += "\n## Appendix\n- Data sources, methods, and assumptions. Verify figures before sharing.\n";
+  return out;
+}
+function buildPresentation(args) {
+  const topic = String(args.topic || "Dark AI Presentation");
+  const count = Math.max(1, Math.min(30, parseInt(args.slides || args.slideCount || 6, 10) || 6));
+  const audience = String(args.audience || "general audience");
+  const titles = [topic, "Why it matters", "Problem", "Solution", "How it works", "Benefits", "Demo / example", "Roadmap", "Risks & answers", "Call to action"];
+  const slides = [];
+  for (let i = 0; i < count; i++) {
+    const t = i === count - 1 && count > 1 ? "Call to action" : (titles[i] || ("Point " + (i+1)));
+    slides.push({ title: t, bullets: i === 0 ? ["For " + audience, "Presented with Dark AI"] :
+      ["Key point about " + t.toLowerCase(), "Evidence / example", "So what for " + audience],
+      notes: "Speaker notes: explain " + t + " in 30-60 seconds; invite questions." });
+  }
+  const outline = slides.map((s2,i)=> (i+1) + ". " + s2.title + " — " + s2.bullets.join("; ")).join("\n");
+  const deck = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>" + esc(topic) + "</title>" +
+    "<style>body{margin:0;font-family:system-ui;background:#07090f;color:#eef2ff}.slide{display:none;min-height:100vh;padding:8vh 10vw;box-sizing:border-box}.slide.active{display:block}h1{font-size:48px}li{font-size:26px;margin:14px 0}.notes{opacity:.65;margin-top:40px;font-size:16px}.hint{position:fixed;bottom:16px;right:20px;opacity:.6}</style></head><body>" +
+    slides.map((s2,i)=> "<section class=\"slide" + (i===0?" active":"") + "\"><h1>" + esc(s2.title) + "</h1><ul>" +
+      s2.bullets.map((b)=>"<li>"+esc(b)+"</li>").join("") + "</ul><p class=\"notes\">" + esc(s2.notes) + "</p></section>").join("") +
+    "<div class=\"hint\">Arrow keys / Space to navigate</div><script>let i=0;const s=[...document.querySelectorAll('.slide')];" +
+    "addEventListener('keydown',e=>{if(['ArrowRight',' '].includes(e.key))i=Math.min(s.length-1,i+1);if(e.key==='ArrowLeft')i=Math.max(0,i-1);s.forEach((x,j)=>x.classList.toggle('active',j===i));});</script></body></html>\n";
+  return { outline, deck, slides };
+}
+function buildImageStudio(args) {
+  const prompt = String(args.prompt || "a premium product photo");
+  const style = String(args.style || "photorealistic, high detail");
+  const size = String(args.size || "1024x1024");
+  const action = String(args.action || "generate");
+  const config = { provider: String(args.provider || "openai-images"), action, model: String(args.model || "gpt-image-1"),
+    prompt: prompt + ", " + style, negativePrompt: String(args.negativePrompt || "blurry, distorted, watermark"),
+    size, editInstructions: action === "edit" ? String(args.editInstructions || "Describe the exact change; keep everything else unchanged; supply the source image to the provider.") : null };
+  const text = "# Dark AI Image Studio\n\n## Prompt\n" + config.prompt + "\n\n## Provider request plan (honest)\n" +
+    "- Live image create/edit needs Full Paid + your provider API key (e.g. OPENAI_API_KEY for OpenAI Images, BYOK — provider bills you separately) or a local Stable Diffusion setup. Demo has no live image API.\n" +
+    "- Edit: upload the source image (+ mask if supported) to the provider with the edit instructions; Dark AI MCP does not fake an edited image.\n" +
+    "- Check provider content policy, image rights, and cost per image before generating at scale.\n\n## Config JSON\n```json\n" +
+    JSON.stringify(config, null, 2) + "\n```\n";
+  return { config, text };
+}
+function srtTime(sec) { const h=String(Math.floor(sec/3600)).padStart(2,"0"), m=String(Math.floor(sec%3600/60)).padStart(2,"0"), s2=String(Math.floor(sec%60)).padStart(2,"0"); return h+":"+m+":"+s2+",000"; }
+function buildVideoPlan(args) {
+  const topic = String(args.topic || args.prompt || "Dark AI video");
+  const duration = Math.max(5, Math.min(3600, parseInt(args.durationSeconds || 60, 10) || 60));
+  const scenes = Math.max(2, Math.min(12, Math.round(duration / 10)));
+  const per = Math.max(3, Math.floor(duration / scenes));
+  let script = "# Dark AI Video Studio — " + topic + "\n\nDuration target: " + duration + "s\n\n## Script + storyboard + shot list\n";
+  let srt = "";
+  for (let i = 0; i < scenes; i++) {
+    const start = i * per, end = i === scenes - 1 ? duration : (i + 1) * per;
+    const line = i === 0 ? "Hook: " + topic : i === scenes - 1 ? "Call to action: try Dark AI Paid." : "Scene " + (i+1) + ": show " + topic + " step " + i + ".";
+    script += "\n### Scene " + (i+1) + " (" + start + "s-" + end + "s)\n- Visual/shot: " + (i===0?"close-up hook":i===scenes-1?"logo + CTA":"screen/action shot") + "\n- Voiceover: " + line + "\n- On-screen text: " + topic + "\n";
+    srt += (i+1) + "\n" + srtTime(start) + " --> " + srtTime(end) + "\n" + line + "\n\n";
+  }
+  const ffmpeg = ["# ffmpeg commands (install ffmpeg locally; run in your workspace)",
+    "ffmpeg -i input.mp4 -ss 00:00:00 -to 00:00:" + String(Math.min(59,duration)).padStart(2,"0") + " -c copy trimmed.mp4  # trim",
+    "ffmpeg -f concat -safe 0 -i list.txt -c copy merged.mp4  # merge (list.txt: file 'a.mp4' lines)",
+    "ffmpeg -i input.mp4 -vf subtitles=captions.srt -c:a copy captioned.mp4  # burn captions",
+    "ffmpeg -i input.mp4 -vf scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2 -c:a copy vertical.mp4  # resize 9:16",
+    "ffmpeg -i input.mp4 -vf scale=1920:1080 -c:a copy horizontal.mp4  # resize 16:9"].join("\n");
+  const text = script + "\n## SRT captions\n```srt\n" + srt + "```\n\n## Edit commands\n```bash\n" + ffmpeg + "\n```\n\n" +
+    "Honest note: live AI video generation/editing needs Full Paid + a video provider API key (BYOK, provider bills separately, queues/limits apply) or local ffmpeg editing of your own footage. Demo has no live video API and no downloads. Provider presets: use the provider's text-to-video/image-to-video API with the script/storyboard above as the prompt pack.\n";
+  return { text, srt, ffmpeg };
+}
+const INTEGRATIONS = {
+  "rest-api": ["API key / OAuth2 / Bearer token", "Base URL + endpoints"],
+  "webhooks": ["Shared signing secret", "Public HTTPS endpoint"],
+  "n8n": ["n8n instance + credentials inside n8n", "Webhook URL"],
+  "zapier-make": ["Zapier/Make account + app connections", "Webhook trigger"],
+  "github": ["GitHub token / GitHub App (least privilege)", "Repo owner/name"],
+  "google-sheets": ["Google OAuth2", "Spreadsheet ID"],
+  "google-docs": ["Google OAuth2", "Document ID"],
+  "google-drive": ["Google OAuth2", "Folder ID"],
+  "slack": ["Slack bot token + signing secret", "Workspace/channel ID"],
+  "discord": ["Discord bot token / webhook URL", "Guild/channel ID"],
+  "telegram": ["Telegram bot token (BotFather)", "Chat ID"],
+  "whatsapp-business": ["Meta WhatsApp Business API token + phone number ID", "Approved message templates"],
+  "email": ["SMTP credentials or email API key", "Sender domain SPF/DKIM"],
+  "sql-database": ["Database connection string (server-side only)", "Read-only user preferred"],
+  "paypal": ["PayPal client ID/secret + webhook ID", "Business account"],
+  "razorpay": ["Razorpay key ID/secret + webhook secret", "KYC-completed account"],
+  "paddle": ["Paddle API key + webhook secret", "Merchant account"],
+  "crm": ["CRM API key/OAuth (HubSpot/Salesforce/etc.)", "Pipeline/object IDs"],
+  "custom-mcp": ["MCP server command/URL + env", "Client config (Claude/Cursor/VS Code)"]
+};
+function buildIntegration(args) {
+  const service = String(args.service || "rest-api").toLowerCase();
+  const info = INTEGRATIONS[service] || INTEGRATIONS["rest-api"];
+  const config = { service, name: String(args.name || ("darkai-" + service)), authType: info[0],
+    requiredFromYou: info, env: {}, webhook: { verifySignature: true, idempotencyKey: true },
+    testSteps: ["Create the account/app on the official provider site", "Create least-privilege key/OAuth and store it in env/secret manager only",
+      "Run a read-only test call", "Send a test webhook/event and verify signature", "Enable writes only after tests pass"],
+    securityWarnings: ["Never paste secrets in chat, code, or git", "Use least-privilege scopes and rotate keys",
+      "Verify webhook signatures; add rate limits, retries with backoff, and audit logs",
+      "Integrations need your keys/OAuth/webhooks/permissions and provider approval; Dark AI cannot bypass them"] };
+  config.env[service.toUpperCase().replace(/[^A-Z0-9]+/g,"_") + "_API_KEY"] = "<set in env/secret manager, never commit>";
+  return "# Dark AI Integrations Hub — " + service + "\n\nAuth: " + info[0] + "\n\n```json\n" + JSON.stringify(config, null, 2) + "\n```\n";
+}
+function buildExam(args) {
+  const subject = String(args.subject || "General Knowledge");
+  const level = String(args.level || "intermediate");
+  const count = Math.max(1, Math.min(100, parseInt(args.count || args.questionCount || 10, 10) || 10));
+  const type = String(args.type || args.questionType || "mcq").toLowerCase();
+  const duration = parseInt(args.durationMinutes || 60, 10) || 60;
+  const pass = Math.max(1, Math.min(100, parseInt(args.passPercent || 40, 10) || 40));
+  const topics = asArray(args.topics).length ? asArray(args.topics) : [subject + " fundamentals", subject + " key concepts", subject + " applications", subject + " problem solving"];
+  const questions = [], key = [];
+  for (let i = 0; i < count; i++) {
+    const topic = topics[i % topics.length];
+    if (type === "short-answer" || type === "short") {
+      questions.push({ id: i+1, type: "short-answer", question: "Explain " + topic + " at " + level + " level with one example. (Q" + (i+1) + ")" });
+      key.push({ id: i+1, answer: "Model answer: definition of " + topic + ", key points, correct example; award marks for accuracy + example." });
+    } else {
+      const correct = "Correct concept of " + topic;
+      const options = [correct, "Common misconception about " + topic, "Unrelated concept", "Opposite of " + topic];
+      // Rotate correct position deterministically so the key is not always A.
+      const shift = i % 4; const rotated = options.slice(shift).concat(options.slice(0, shift));
+      const letter = "ABCD"[rotated.indexOf(correct)];
+      questions.push({ id: i+1, type: "mcq", question: "Q" + (i+1) + ". Which statement best describes " + topic + " (" + level + ")?",
+        options: rotated.map((o,j)=> "ABCD"[j] + ". " + o) });
+      key.push({ id: i+1, answer: letter, answerText: correct });
+    }
+  }
+  const header = "# Exam: " + subject + " (" + level + ")\n\n- Questions: " + count + " (" + type + ")\n- Duration: " + duration + " minutes\n- Pass: " + pass + "%\n\n" +
+    "## Instructions\n- Answer all questions. No books/phones/other people unless the teacher allows them.\n- Teacher: share only this exam file with students; keep the answer key separate.\n- Anti-cheat basics: timed session, one attempt, shuffled questions/options, random question bank, honour declaration. Camera proctoring needs explicit consent + a backend (future) and is not cheat-proof.\n";
+  const examText = header + "\n## Questions\n" + questions.map((q)=> "\n" + q.question + (q.options ? "\n" + q.options.join("\n") : "\nAnswer: ________________________________________")).join("\n") + "\n";
+  const keyText = "# Answer key — " + subject + " (teacher only, do not share with students)\n\n" +
+    key.map((k)=> k.id + ". " + k.answer + (k.answerText ? " — " + k.answerText : "")).join("\n") + "\n\nPass mark: " + pass + "%\n";
+  return { examText, keyText, questions, key, pass, subject, level };
+}
+function normalizeAnswer(v) { return String(v == null ? "" : (typeof v === "object" ? (v.answer ?? v.value ?? "") : v)).trim().toLowerCase().replace(/\s+/g, " "); }
+function gradeExam(args) {
+  const questions = Array.isArray(args.questions) ? args.questions : [];
+  const keyArr = Array.isArray(args.answerKey) ? args.answerKey : (Array.isArray(args.answers) ? args.answers : []);
+  const student = Array.isArray(args.studentAnswers) ? args.studentAnswers : [];
+  const pass = Math.max(1, Math.min(100, parseInt(args.passPercent || 40, 10) || 40));
+  const total = Math.max(questions.length, keyArr.length);
+  if (!total) throw new Error("questions/answerKey are required for grading");
+  let correct = 0; const lines = [];
+  for (let i = 0; i < total; i++) {
+    const expectedRaw = keyArr[i] !== undefined ? keyArr[i] : (questions[i] && (questions[i].answer ?? questions[i].correctAnswer));
+    const expected = normalizeAnswer(expectedRaw);
+    const expectedText = normalizeAnswer(expectedRaw && typeof expectedRaw === "object" ? (expectedRaw.answerText || "") : "");
+    const got = normalizeAnswer(student[i]);
+    const gotLetter = /^[a-d]$/.test(got) ? got : (/^([a-d])[.)]/.test(got) ? got[0] : "");
+    const ok = !!got && (got === expected || (gotLetter && gotLetter === expected) || (expectedText && got === expectedText));
+    if (ok) correct++;
+    lines.push((i+1) + ". " + (ok ? "Correct" : "Incorrect") + " — your answer: " + (student[i] ?? "(blank)") +
+      (ok ? "" : "; correct answer: " + (typeof expectedRaw === "object" ? (expectedRaw.answer + (expectedRaw.answerText ? " — " + expectedRaw.answerText : "")) : expectedRaw)));
+  }
+  const percent = Math.round((correct / total) * 100);
+  const passedExam = percent >= pass;
+  let out = "# Exam result" + (args.studentName ? " — " + args.studentName : "") + "\n\nScore: " + correct + "/" + total +
+    " (" + percent + "%)\nPass mark: " + pass + "%\nResult: " + (passedExam ? "PASS" : "FAIL") + "\n\n## Per-question feedback\n" + lines.join("\n") + "\n";
+  if (passedExam) out += "\n## Certificate\nThis certifies that " + String(args.studentName || "the student") +
+    " passed " + String(args.subject || "the Dark AI exam") + " with " + percent + "% on " + new Date().toISOString().slice(0,10) + ". — Dark AI Exam Center\n";
+  else out += "\nKeep practising the incorrect topics above and retake when your teacher allows.\n";
+  return out;
+}
+
+/* ---------------- personal assistant / appointments / deals ----------------
+ * Honesty rules: these tools prepare plans, drafts, booking requests and
+ * deal-search plans. Actual booking, sending or paying happens only through
+ * a connected service/API/OAuth account with the user's approval, and an
+ * appointment is NOT booked until the provider confirms it. Deal output
+ * contains no live prices or availability; finding the live cheapest price
+ * needs a live search/API/backend/browser check at booking time. */
+const ASSISTANT_SAFETY = "Access is per service (least privilege, OAuth/API key in settings/env only, never passwords/OTP in chat). " +
+  "Dark AI must ask for your approval before sending, booking, paying or deleting anything, and keep an audit log of what was done, when, and with whose approval. " +
+  "Your calendar, contacts, messages and location are private: share only what a task needs and revoke access any time.";
+function taskList(v) {
+  if (Array.isArray(v)) return v.map((t) => {
+    if (t && typeof t === "object") return {
+      title: String(t.title || t.task || t.name || "Task"),
+      priority: String(t.priority || "normal").toLowerCase(),
+      time: t.time ? String(t.time) : "", duration: t.duration ? String(t.duration) : "",
+      notes: t.notes ? String(t.notes) : ""
+    };
+    return { title: String(t), priority: "normal", time: "", duration: "", notes: "" };
+  }).filter((t) => t.title.trim());
+  return asArray(v).map((t) => ({ title: t, priority: "normal", time: "", duration: "", notes: "" }));
+}
+function priorityRank(p) { return p === "high" || p === "urgent" ? 0 : p === "low" ? 2 : 1; }
+function addMinutesToClock(clock, mins) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(clock || "09:00"));
+  let total = (m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : 540) + mins;
+  total = ((total % 1440) + 1440) % 1440;
+  return String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
+}
+function buildDayPlan(args) {
+  let tasks = taskList(args.tasks);
+  const priorities = asArray(args.priorities);
+  if (!tasks.length && priorities.length) tasks = taskList(priorities);
+  if (!tasks.length) throw new Error("tasks are required (list your tasks for the day)");
+  const date = String(args.date || new Date().toISOString().slice(0, 10));
+  const startTime = String(args.startTime || "09:00");
+  const sorted = tasks.slice().sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority));
+  const top = sorted.filter((t) => priorityRank(t.priority) === 0);
+  let cursor = startTime;
+  const schedule = sorted.map((t) => {
+    const durMins = parseInt(t.duration, 10) || 60;
+    const when = t.time || cursor;
+    if (!t.time) cursor = addMinutesToClock(cursor, durMins + 15);
+    return "- " + when + " — " + t.title + " (" + t.priority + " priority" +
+      (t.duration ? ", " + t.duration : "") + ")" + (t.notes ? " — " + t.notes : "");
+  });
+  let out = "# Dark AI Personal Assistant — Day Plan (" + date + ")\n\n" +
+    "## Top priorities\n" + (top.length ? top.map((t) => "- " + t.title).join("\n") :
+      sorted.slice(0, 3).map((t) => "- " + t.title).join("\n")) + "\n\n" +
+    "## Suggested schedule (adjust to your real timings)\n" + schedule.join("\n") + "\n\n" +
+    "## To-do checklist\n" + sorted.map((t) => "- [ ] " + t.title + " (" + t.priority + ")").join("\n") + "\n\n" +
+    "## Reminders to set\n" + sorted.map((t) => "- Reminder before: " + t.title +
+      (t.time ? " (at " + addMinutesToClock(t.time, -30) + ", 30 minutes before " + t.time + ")" :
+        " (set 30 minutes before its scheduled block)")).join("\n") + "\n";
+  const draftRequests = asArray(args.draftRequests);
+  if (args.includeDrafts || draftRequests.length) {
+    const drafts = draftRequests.length ? draftRequests :
+      sorted.slice(0, 3).map((t) => "update about: " + t.title);
+    out += "\n## Email / message drafts (review before sending — nothing has been sent)\n" +
+      drafts.map((d, i) => "\n### Draft " + (i + 1) + ": " + d + "\n" +
+        "Subject: " + d + "\n\nHello,\n\nI am writing about " + d + ". " +
+        "[Add the exact details, date/time and what you need from them.]\n\n" +
+        "Please let me know if this works for you. Thank you.\n\nBest regards,\n[Your name]\n").join("") +
+      "\nSending a draft needs your connected email/message account (OAuth/API) and your approval of the exact recipient and text. Dark AI never claims a message was sent without provider confirmation.\n";
+  }
+  if (args.notes) out += "\n## Notes\n" + String(args.notes) + "\n";
+  out += "\n## Day-to-day help Dark AI can prepare\n- Day plans, to-do lists and reminder lists like this one\n" +
+    "- Appointment booking requests, call scripts and calendar (.ics) files (darkai_create_appointment)\n" +
+    "- Deal search plans for shopping, hotels, flights and travel (darkai_find_deals)\n" +
+    "- Email/message drafts, summaries, reports and checklists\n\n" + ASSISTANT_SAFETY + "\n";
+  return out;
+}
+function icsEscape(s) {
+  return String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/;/g, "\\;")
+    .replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+}
+function icsStamp(d) {
+  return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+}
+function buildAppointment(args) {
+  const type = String(args.type || "other").toLowerCase();
+  const provider = String(args.provider || "Provider");
+  const date = String(args.date || "");
+  const time = String(args.time || "");
+  const contact = String(args.contact || "");
+  const notes = String(args.notes || "");
+  const name = String(args.name || "[Your name]");
+  const duration = Math.max(5, Math.min(1440, parseInt(args.durationMinutes || 60, 10) || 60));
+  const location = String(args.location || provider);
+  const start = new Date(date + "T" + (time || "10:00") + ":00");
+  const startOk = /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(start.getTime());
+  const end = startOk ? new Date(start.getTime() + duration * 60000) : null;
+  const summary = type + " appointment — " + provider;
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Dark AI//Appointment//EN",
+    "BEGIN:VEVENT",
+    "UID:" + slug(provider + "-" + type + "-" + date + "-" + time) + "@darkai",
+    "DTSTAMP:" + icsStamp(new Date()),
+    startOk ? "DTSTART:" + icsStamp(start) : "DTSTART;VALUE=DATE:" + date.replace(/-/g, ""),
+    startOk ? "DTEND:" + icsStamp(end) : "DTEND;VALUE=DATE:" + date.replace(/-/g, ""),
+    "SUMMARY:" + icsEscape(summary),
+    "LOCATION:" + icsEscape(location),
+    "DESCRIPTION:" + icsEscape("Booking request prepared by Dark AI. NOT booked until " + provider +
+      " confirms. Contact: " + (contact || "to confirm") + ". Notes: " + (notes || "none")),
+    "BEGIN:VALARM", "TRIGGER:-P1D", "ACTION:DISPLAY",
+    "DESCRIPTION:" + icsEscape("Tomorrow: " + summary + " (check provider confirmation)"), "END:VALARM",
+    "BEGIN:VALARM", "TRIGGER:-PT1H", "ACTION:DISPLAY",
+    "DESCRIPTION:" + icsEscape("In 1 hour: " + summary), "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+  const text = "# Dark AI Appointment — booking request (" + type + ")\n\n" +
+    "**Status: NOT BOOKED.** This is a booking request pack prepared for you. The appointment is booked only when " +
+    provider + " confirms it (confirmation number / confirmed date-time). Dark AI never claims booked, sent or paid without that confirmation.\n\n" +
+    "- Provider: " + provider + "\n- Type: " + type + "\n- Requested date/time: " + date + " " + time +
+    " (" + duration + " minutes)\n- Contact: " + (contact || "[add provider phone/email]") +
+    "\n- Location: " + location + "\n- Notes: " + (notes || "none") + "\n\n" +
+    "## Call script\n\"Hello, I am " + name + ". I would like to book a " + type + " appointment" +
+    (provider ? " with " + provider : "") + " on " + date + " at " + time + ". " +
+    (notes ? "Note: " + notes + ". " : "") +
+    "Is that time available? Please confirm the exact date, time, address, cost/fees and any preparation needed, " +
+    "and share a confirmation number. Thank you.\"\n\n" +
+    "## Email / message draft (review and approve before sending — nothing has been sent)\n" +
+    "Subject: Appointment request — " + type + " on " + date + " at " + time + "\n\n" +
+    "Hello " + provider + " team,\n\nI am " + name + ". I would like to request a " + type +
+    " appointment on " + date + " at " + time + "." + (notes ? " Note: " + notes + "." : "") +
+    "\nPlease confirm availability, exact time, address, fees and any preparation needed, with a confirmation number.\n\nThank you,\n" + name + "\n\n" +
+    "## Calendar file (.ics content — Paid can save it as a file)\n```ics\n" + ics + "```\n" +
+    "## Reminder plan\n- 1 day before: confirm the provider has confirmed; check address, fees and documents to carry.\n" +
+    "- 1 hour before: leave-home / join-call reminder.\n- After: note the outcome and any follow-up date.\n\n" +
+    "## Confirmation checklist (tick only after the provider confirms)\n" +
+    "- [ ] Provider confirmed exact date and time\n- [ ] Confirmation number received: ______\n" +
+    "- [ ] Address / call link confirmed\n- [ ] Fees / payment method confirmed (pay only after your approval)\n" +
+    "- [ ] Preparation needed (documents, fasting, reports, etc.): ______\n- [ ] Calendar event added from the .ics file\n" +
+    "- [ ] Cancellation / reschedule policy noted\n\n" +
+    "Actual booking/sending/paying happens only via a connected service/API/OAuth account or you contacting the provider, always with your approval first. " +
+    ASSISTANT_SAFETY + "\n";
+  return { text, ics };
+}
+function searchLinks(category, q, args) {
+  const enc = encodeURIComponent;
+  const links = [];
+  const dest = String(args.destination || "");
+  const origin = String(args.origin || "");
+  const adults = parseInt(args.travellers || args.travelers || 1, 10) || 1;
+  const flightQuery = (origin ? origin + " to " : "") + (dest || q) +
+    (args.departDate ? " " + args.departDate : "") + (args.returnDate ? " return " + args.returnDate : "");
+  if (category === "flight" || category === "travel") {
+    links.push(["Google Flights (search)", "https://www.google.com/travel/flights?q=" + enc("Flights " + flightQuery)]);
+    links.push(["Skyscanner (search)", "https://www.skyscanner.com/transport/flights/?q=" + enc(flightQuery)]);
+    links.push(["Expedia Flights (search)", "https://www.expedia.com/Flights-Search?mode=search&leg1=from:" +
+      enc(origin || "") + ",to:" + enc(dest || q) + (args.departDate ? ",departure:" + enc(args.departDate) : "") +
+      "&passengers=adults:" + adults]);
+  }
+  if (category === "hotel" || category === "travel") {
+    let booking = "https://www.booking.com/searchresults.html?ss=" + enc(dest || q) + "&group_adults=" + adults;
+    if (args.checkIn) booking += "&checkin=" + enc(args.checkIn);
+    if (args.checkOut) booking += "&checkout=" + enc(args.checkOut);
+    links.push(["Booking.com (search)", booking]);
+    links.push(["Agoda (search)", "https://www.agoda.com/search?q=" + enc(dest || q) +
+      (args.checkIn ? "&checkIn=" + enc(args.checkIn) : "") + (args.checkOut ? "&checkOut=" + enc(args.checkOut) : "") +
+      "&adults=" + adults]);
+    links.push(["Expedia Hotels (search)", "https://www.expedia.com/Hotel-Search?destination=" + enc(dest || q) +
+      (args.checkIn ? "&startDate=" + enc(args.checkIn) : "") + (args.checkOut ? "&endDate=" + enc(args.checkOut) : "") +
+      "&adults=" + adults]);
+  }
+  if (category === "shopping") {
+    links.push(["Amazon India (search)", "https://www.amazon.in/s?k=" + enc(q)]);
+    links.push(["Amazon.com (search)", "https://www.amazon.com/s?k=" + enc(q)]);
+    links.push(["Flipkart (search)", "https://www.flipkart.com/search?q=" + enc(q)]);
+  }
+  return links;
+}
+function buildDeals(args) {
+  const category = String(args.category || "shopping").toLowerCase();
+  const product = String(args.product || "");
+  const destination = String(args.destination || "");
+  const q = product || destination || "deal";
+  const budget = args.budget != null && args.budget !== "" ? String(args.budget) : "";
+  const currency = String(args.currency || "");
+  const travellers = parseInt(args.travellers || args.travelers || 1, 10) || 1;
+  const dates = String(args.dates || [args.departDate || args.checkIn, args.returnDate || args.checkOut]
+    .filter(Boolean).join(" to ") || "");
+  const links = searchLinks(category, q, args);
+  const alertTracker = {
+    category, query: q, origin: String(args.origin || "") || null,
+    destination: destination || null, dates: dates || null,
+    budget: budget || null, currency: currency || null, travellers,
+    targetTotalPrice: budget || null, checkEvery: "daily until booked/bought",
+    observations: [{ checkedAt: null, source: null, headlinePrice: null, taxesFees: null,
+      totalPrice: null, cancellation: null, link: null, notes: "Fill from live search results only" }],
+    note: "No live prices are stored by Dark AI here. Record only prices you saw in a live search, with the time checked."
+  };
+  let out = "# Dark AI Deals Finder — " + category + " search plan\n\n" +
+    "**No live prices or availability are shown here, and none are fabricated.** Prices change by the minute; " +
+    "the live cheapest deal can only be found with a live search/API/backend/browser check at booking time. " +
+    "Use the search links below, compare the final total, and approve before any booking or payment.\n\n" +
+    "- Looking for: " + q + (args.origin ? "\n- From: " + args.origin : "") +
+    (destination ? "\n- Destination: " + destination : "") + (dates ? "\n- Dates: " + dates : "") +
+    (budget ? "\n- Budget: " + (currency ? currency + " " : "") + budget : "") +
+    "\n- Travellers: " + travellers +
+    (args.preferences ? "\n- Preferences: " + String(args.preferences) : "") + "\n\n" +
+    "## Search plan (best and cheapest, honestly)\n" +
+    "1. Open every search link below and note the final total price, not the headline price.\n" +
+    "2. Try flexible dates/times and nearby airports/areas — one day can change the total a lot.\n" +
+    "3. Compare like-for-like: same dates, travellers, room/flight class, baggage, cancellation terms.\n" +
+    "4. Check the official airline/hotel/brand site too; sometimes direct booking is cheaper or safer.\n" +
+    "5. Apply coupons, bank/card offers and loyalty points only on the official checkout page.\n" +
+    "6. Screenshot the final total + cancellation terms before paying; re-check the total on the payment page.\n" +
+    "7. Book/buy only after your approval. Dark AI never claims booked/paid without provider confirmation.\n\n" +
+    "## Deep-link searches (open and confirm route, dates and travellers on the site)\n" +
+    links.map((l) => "- " + l[0] + ": " + l[1]).join("\n") + "\n\n" +
+    "## Comparison table (fill from live results)\n" +
+    "| Source | Option | Headline price | Taxes/fees | Baggage/extras | Final total | Cancellation | Checked at | Link |\n" +
+    "|---|---|---|---|---|---|---|---|---|\n|  |  |  |  |  |  |  |  |  |\n|  |  |  |  |  |  |  |  |  |\n|  |  |  |  |  |  |  |  |  |\n\n" +
+    "## Total-cost checklist (the cheapest headline is often not the cheapest total)\n" +
+    "- [ ] Taxes, service fees, resort/property fees and payment/convenience fees included\n" +
+    "- [ ] Baggage: cabin + checked bags, seat selection, meals (flights)\n" +
+    "- [ ] Cancellation / change / refund terms and deadline noted\n" +
+    "- [ ] Check-in/check-out times, late-arrival policy, breakfast, parking, Wi-Fi (hotels)\n" +
+    "- [ ] Delivery charges, installation, warranty, return window (shopping)\n" +
+    "- [ ] Currency conversion and card foreign-transaction charges\n" +
+    "- [ ] Seller/airline/hotel ratings and recent reviews checked\n" +
+    "- [ ] Final total within budget" + (budget ? " (" + (currency ? currency + " " : "") + budget + ")" : "") + "\n\n" +
+    "## Price-alert tracker (structure — Paid can save it as JSON)\n```json\n" +
+    JSON.stringify(alertTracker, null, 2) + "\n```\n" +
+    "Re-run the searches on your chosen schedule, record each live total with the time checked, and buy/book when the total hits your target — after your approval.\n";
+  if (category === "travel") {
+    out += "\n## Travel itinerary skeleton" + (destination ? " — " + destination : "") + "\n" +
+      "- Before: passport/visa/ID, tickets, hotel confirmation, travel insurance, payment cards + some cash\n" +
+      "- Day 0 (travel): reach airport/station early; keep confirmation numbers and hotel address offline\n" +
+      "- Day 1: arrive, check in, light sightseeing near the hotel, early rest\n" +
+      "- Middle days: one main sight + one backup per day; group nearby places; keep one flexible slot\n" +
+      "- Last day: check out on time, baggage storage if needed, reach departure point with buffer\n" +
+      "- Budget lines: transport, stay, food, local travel, activities, shopping, emergency buffer\n" +
+      "- Documents checklist: ID/passport, tickets, hotel voucher, insurance, emergency contacts\n";
+  }
+  out += "\n" + ASSISTANT_SAFETY + "\n";
+  return { text: out, alertTracker };
+}
+
+/* ---------------- everyday life automation ----------------
+ * "Everything a normal person does manually" — prepared as step plans,
+ * templates and drafts. Honest limits: physical presence, government/bank
+ * OTP/KYC/biometric steps, and medical/legal/financial decisions remain
+ * with the user and qualified professionals. */
+const EVERYDAY_CATEGORIES = {
+  home_family: { label: "Home & Family",
+    examples: ["grocery list and weekly meal plan", "household chore rota", "school/activity reminders for kids", "home repair/service booking request", "family event planning"],
+    access: "Calendar, contacts, shopping/notes apps you connect (per service, least privilege)",
+    template: "Household plan for [task]: who does what, by when, shopping/items needed, reminders, backup plan if someone is busy." },
+  money: { label: "Money",
+    examples: ["monthly budget and expense tracker", "bill due-date reminders", "EMI/loan comparison sheet", "invoice and payment reminder drafts", "savings goal plan"],
+    access: "Spreadsheet/notes you provide; bank/payment access only via official OAuth/API you approve — never OTP, PIN or password in chat",
+    template: "Money plan for [task]: income, fixed costs, variable costs, due dates, target saving, weekly check. Amounts: [fill from your records].",
+    disclaimer: "Money disclaimer: budgeting and comparison help only, not financial advice. Verify figures with your bank/statements and take advice from a qualified financial professional before investing, borrowing or signing." },
+  health: { label: "Health",
+    examples: ["doctor appointment request", "medicine reminder list", "health record summary to carry", "fitness and meal routine plan", "lab report questions for your doctor"],
+    access: "Calendar and health notes you choose to share; health apps only via official OAuth/API you approve",
+    template: "Health organiser for [task]: symptoms/history to tell the doctor, medicines list, reports to carry, questions to ask, follow-up date.",
+    disclaimer: "Health disclaimer: organisation and reminders only, not medical advice, diagnosis or treatment. Medical decisions remain with you and your doctor; in an emergency contact local emergency services." },
+  education: { label: "Education",
+    examples: ["study timetable", "homework help plan", "exam revision checklist", "course/college application checklist", "notes summary and flashcards"],
+    access: "Notes/documents you attach; school/college portals only with your own login on the official site",
+    template: "Study plan for [task]: syllabus topics, daily timetable, revision rounds, mock tests, weak-topic list." },
+  work_business: { label: "Work & Business",
+    examples: ["daily work plan and meeting prep", "email/report/presentation drafts", "invoice and quotation drafts", "customer follow-up list", "job application tracker"],
+    access: "Email, calendar, documents and CRM you connect per service with least privilege; employer systems only if your employer allows it",
+    template: "Work plan for [task]: goal, stakeholders, deliverable, deadline, draft outline, follow-up date." },
+  travel: { label: "Travel",
+    examples: ["trip itinerary", "flight/hotel deal search plan", "packing and documents checklist", "local sightseeing plan", "travel budget tracker"],
+    access: "Calendar and booking confirmations you share; booking sites only via your account with your approval before paying",
+    template: "Travel plan for [task]: dates, route, stay, daily plan, documents, budget lines, emergency contacts." },
+  shopping: { label: "Shopping",
+    examples: ["product deal comparison", "grocery/household reorder list", "gift ideas within budget", "price-alert tracker", "return/exchange request draft"],
+    access: "Shopping accounts you connect; payment only on the official checkout after your approval",
+    template: "Shopping plan for [task]: must-have features, budget, options compared on final total, delivery/return terms." },
+  communication: { label: "Communication",
+    examples: ["email and message drafts", "complaint/request letters", "invitations and thank-you notes", "follow-up reminders", "translation and tone fixing"],
+    access: "Email/message accounts you connect via OAuth/API; drafts are sent only after your approval of recipient and exact text",
+    template: "Message draft for [task]: greeting, purpose in 2 lines, exact ask with date/time, polite closing. Recipient: [name]." },
+  documents: { label: "Documents",
+    examples: ["document summary and key dates", "form-filling checklist", "letter/application drafts", "file naming and folder organisation plan", "document renewal reminders"],
+    access: "Files you attach or a workspace folder you choose; government portals only with your own login/OTP/KYC on the official site",
+    template: "Document plan for [task]: documents needed, copies/photos, form fields, fees, submission route, tracking/reference number." },
+  legal_admin: { label: "Legal & Admin",
+    examples: ["agreement/notice summary in plain words", "questions to ask a lawyer/CA", "government service application checklist", "rent/utility admin tracker", "deadline and renewal reminders"],
+    access: "Documents you attach; government/bank portals only with your own login/OTP/KYC/biometrics on the official site or in person",
+    template: "Admin plan for [task]: authority/office, eligibility, documents, fees, steps, deadline, reference number, escalation contact.",
+    disclaimer: "Legal/admin disclaimer: plain-words summaries and checklists only, not legal advice. Legal decisions remain with you and a qualified lawyer/CA; verify rules, fees and deadlines on the official government/bank source." },
+  entertainment: { label: "Entertainment",
+    examples: ["movie/music/book recommendations", "weekend outing plan", "party/game night plan", "playlist and watchlist organiser", "hobby learning plan"],
+    access: "Streaming/ticket accounts you connect; ticket purchases only after your approval on the official site",
+    template: "Fun plan for [task]: options, budget, timings, who is invited, booking needed, backup plan." },
+  personal: { label: "Personal",
+    examples: ["daily routine and habit tracker", "goal plan (fitness, learning, saving)", "journal and reflection prompts", "birthday/anniversary reminders", "personal checklist for a big day"],
+    access: "Calendar, notes and reminders you choose to share; nothing else needed",
+    template: "Personal plan for [task]: goal, small daily step, reminder time, weekly review, reward." }
+};
+function buildEverydayTask(args) {
+  const category = String(args.category || "personal").toLowerCase();
+  const info = EVERYDAY_CATEGORIES[category] || EVERYDAY_CATEGORIES.personal;
+  const task = String(args.task || info.examples[0]);
+  const details = String(args.details || "");
+  let out = "# Dark AI Everyday Life Automation — " + info.label + "\n\n" +
+    "Task: " + task + (details ? "\nDetails: " + details : "") + "\n\n" +
+    "**Approval step:** Dark AI prepares the plan, template and drafts. Before anything is sent, booked, paid, submitted or deleted, you review the exact recipient, text, date/time and amount and approve it. Nothing is claimed done without confirmation from the connected service/provider.\n\n" +
+    "## Step plan\n" +
+    "1. Confirm the goal and deadline for: " + task + ".\n" +
+    "2. Gather what is needed (details, documents, contacts, budget) — listed under Access below.\n" +
+    "3. Fill the ready template/prompt below with your real details; check names, dates and amounts.\n" +
+    "4. Review and approve the exact draft/request before any sending, booking, paying or submitting.\n" +
+    "5. Do the approved action through the connected service/official site, or in person where physical presence is required.\n" +
+    "6. Save the confirmation/reference number, set a follow-up reminder, and note the outcome in the audit log.\n\n" +
+    "## Ready template / prompt (copy, fill the brackets, review)\n" +
+    info.template.replace("[task]", task) + (details ? "\nYour details to include: " + details : "") + "\n\n" +
+    "## Access / permission needed\n" + info.access + ".\n" +
+    "Grant access per service with least privilege (official OAuth/API key in settings/env only). Never share passwords, OTPs, PINs or full card/bank details in chat; revoke access any time.\n\n" +
+    "## Output you get\n- This step plan and filled template/draft\n" +
+    "- Checklist with deadlines and reminders to set\n" +
+    "- Confirmation/reference tracking and follow-up reminder\n" +
+    "- Audit log entry: what was prepared, what you approved, what the service confirmed\n\n" +
+    "## Examples in this category (" + info.label + ")\n" +
+    info.examples.map((e) => "- " + e).join("\n") + "\n\n" +
+    "## Honest limits\n" +
+    "- Physical presence stays yours: visiting an office/doctor/shop, signing in person, biometrics, collecting/delivering items.\n" +
+    "- Government/bank OTP, KYC and identity verification must be done by you on the official site/app or in person — Dark AI cannot and must not do them for you.\n" +
+    "- Medical, legal and financial decisions remain with you and qualified professionals.\n" +
+    (info.disclaimer ? "- " + info.disclaimer + "\n" : "") +
+    "\n" + ASSISTANT_SAFETY + "\n";
+  return out;
+}
+
 /* ---------------- MCP tools ---------------- */
 const TOOLS = [
   { name: "darkai_chat", description: "[Demo $10/1 day or Paid $100/month] Chat with DARK AI: Paid = local + flagship cloud (GPT-6.3 Astra via OPENAI_API_KEY / Claude Sonnet 5.6 via ANTHROPIC_API_KEY, provider bills you) or backend credits; Demo = limited local model / labelled offline demo brain, NO live Astra/Sonnet. Locked without entitlement.",
@@ -843,7 +1394,81 @@ const TOOLS = [
   { name: "darkai_write_file", description: "[Paid $100/month only] Write a text file inside DARKAI_WORKSPACE only. Requires workspace set and DARKAI_ALLOW_WRITE=1. Demo cannot write files.",
     inputSchema: { type: "object", properties: {
       path: { type: "string" }, content: { type: "string" }
-    }, required: ["path", "content"] } }
+    }, required: ["path", "content"] } },
+  { name: "darkai_code_studio", description: "[Demo watermarked preview, no file write / Paid full + optional file write] Code in all major languages: generate/explain/debug/convert/test with starter template. Languages: Python, Java, JavaScript, TypeScript, C, C++, C#, Go, Rust, PHP, Ruby, Kotlin, Swift, Dart, SQL, HTML/CSS, Groovy/Katalon, Selenium, Shell, PowerShell, R, MATLAB, Solidity.",
+    inputSchema: { type: "object", properties: {
+      language: { type: "string", enum: CODE_LANGUAGES, default: "python" },
+      action: { type: "string", enum: ["generate","explain","debug","convert","test"], default: "generate" },
+      task: { type: "string" }, code: { type: "string" }, error: { type: "string" },
+      targetLanguage: { type: "string" }, outputPath: { type: "string" }
+    }, required: ["language"] } },
+  { name: "darkai_create_report", description: "[Demo watermarked preview, no download/write / Paid full Markdown report + optional .md write] Structured report from title, audience, sections and notes.",
+    inputSchema: { type: "object", properties: { title: { type: "string" }, audience: { type: "string" },
+      sections: { type: "array", items: { type: "string" } }, notes: { type: "string" }, outputPath: { type: "string" } },
+      required: ["title"] } },
+  { name: "darkai_create_presentation", description: "[Demo watermarked preview, no download/write / Paid full HTML deck + optional .html write] Slide outline + keyboard-nav HTML deck with speaker notes. Honest note: native PPTX export needs a backend/library; HTML deck opens in any browser.",
+    inputSchema: { type: "object", properties: { topic: { type: "string" }, slides: { type: "number" },
+      audience: { type: "string" }, outputPath: { type: "string" } }, required: ["topic"] } },
+  { name: "darkai_image_studio", description: "[Demo prompt preview only, no live image API/write / Paid prompt+config, optional file write; live create/edit only Paid + provider key BYOK] AI image prompt builder + provider request plan (OpenAI Images) and edit instructions. No fake images.",
+    inputSchema: { type: "object", properties: { prompt: { type: "string" }, style: { type: "string" },
+      size: { type: "string" }, action: { type: "string", enum: ["generate","edit"], default: "generate" },
+      editInstructions: { type: "string" }, negativePrompt: { type: "string" }, provider: { type: "string" },
+      model: { type: "string" }, live: { type: "boolean", description: "Paid + OPENAI_API_KEY only: call provider image API" },
+      outputPath: { type: "string" } }, required: ["prompt"] } },
+  { name: "darkai_create_video_plan", description: "[Demo watermarked preview, no download/write / Paid full plan + optional file writes] Video script, storyboard, shot list, SRT captions and ffmpeg trim/merge/captions/resize commands. Live AI video needs Paid + provider API key or local ffmpeg.",
+    inputSchema: { type: "object", properties: { topic: { type: "string" }, durationSeconds: { type: "number" },
+      outputPath: { type: "string" } }, required: ["topic"] } },
+  { name: "darkai_integration_config", description: "[Demo watermarked preview, no write / Paid full config + optional write] Integrations Hub config for REST, webhooks, n8n, Zapier/Make, GitHub, Google Sheets/Docs/Drive, Slack, Discord, Telegram, WhatsApp Business, email, SQL, PayPal/Razorpay/Paddle, CRM, custom MCP. Needs your keys/OAuth/webhooks/permissions.",
+    inputSchema: { type: "object", properties: { service: { type: "string", enum: Object.keys(INTEGRATIONS), default: "rest-api" },
+      name: { type: "string" }, outputPath: { type: "string" } }, required: ["service"] } },
+  { name: "darkai_create_exam", description: "[Demo watermarked preview, no write / Paid full exam + separate answer key writes] Create an exam (MCQ with options or short answer), instructions and anti-cheat basics. Camera proctoring needs consent + backend (future), not cheat-proof.",
+    inputSchema: { type: "object", properties: { subject: { type: "string" }, level: { type: "string" },
+      count: { type: "number" }, type: { type: "string", enum: ["mcq","short-answer"], default: "mcq" },
+      durationMinutes: { type: "number" }, passPercent: { type: "number" },
+      topics: { type: "array", items: { type: "string" } }, outputPath: { type: "string" },
+      answerKeyPath: { type: "string" } }, required: ["subject"] } },
+  { name: "darkai_grade_exam", description: "[Demo preview / Paid full + optional write] Grade student answers against questions/answer key: score, pass/fail, per-question feedback, certificate text on pass.",
+    inputSchema: { type: "object", properties: { subject: { type: "string" }, studentName: { type: "string" },
+      questions: { type: "array", items: { type: "object" } },
+      answerKey: { type: "array", items: {} }, answers: { type: "array", items: {} },
+      studentAnswers: { type: "array", items: {} }, passPercent: { type: "number" },
+      outputPath: { type: "string" } }, required: ["studentAnswers"] } },
+  { name: "darkai_plan_day", description: "[Demo $10/1 day watermarked preview, no write / Paid $100/month full + optional file write] Personal Assistant day plan from tasks/priorities: schedule, to-do checklist, reminders list and optional email/message drafts. Drafts are not sent; sending needs your connected account (OAuth/API) + your approval.",
+    inputSchema: { type: "object", properties: {
+      tasks: { type: "array", items: {}, description: "Task strings, or objects {title, priority, time, duration, notes}" },
+      priorities: { type: "array", items: { type: "string" } },
+      date: { type: "string", description: "YYYY-MM-DD" }, startTime: { type: "string", description: "HH:MM, default 09:00" },
+      includeDrafts: { type: "boolean" },
+      draftRequests: { type: "array", items: { type: "string" }, description: "Topics for email/message drafts" },
+      notes: { type: "string" }, outputPath: { type: "string" } }, required: ["tasks"] } },
+  { name: "darkai_create_appointment", description: "[Demo $10/1 day watermarked preview, no write / Paid $100/month full + .ics and request file writes] Appointment booking request pack (doctor/salon/service/other): call script, email/message draft, calendar .ics content, reminder plan and confirmation checklist. NOT booked until the provider confirms; actual booking/sending/paying only via a connected service/API/OAuth with your approval.",
+    inputSchema: { type: "object", properties: {
+      type: { type: "string", enum: ["doctor", "salon", "service", "other"], default: "other" },
+      provider: { type: "string" }, date: { type: "string", description: "YYYY-MM-DD" },
+      time: { type: "string", description: "HH:MM (24h)" }, contact: { type: "string" },
+      notes: { type: "string" }, name: { type: "string" }, location: { type: "string" },
+      durationMinutes: { type: "number" }, outputPath: { type: "string", description: "Paid: booking-request .md path inside workspace" },
+      icsPath: { type: "string", description: "Paid: .ics path inside workspace (default: derived from outputPath)" } },
+      required: ["type", "provider", "date", "time"] } },
+  { name: "darkai_find_deals", description: "[Demo $10/1 day watermarked preview, no write / Paid $100/month full + plan/alert file writes] Deals Finder for shopping/hotel/flight/travel: search plan, deep-link searches (Google Flights, Skyscanner, Booking.com, Agoda, Expedia, Amazon, Flipkart), comparison table, total-cost checklist (taxes/fees/baggage/cancellation), price-alert tracker and travel itinerary skeleton. No fabricated live prices/availability; live cheapest needs a live search/API/backend/browser check at booking time.",
+    inputSchema: { type: "object", properties: {
+      category: { type: "string", enum: ["shopping", "hotel", "flight", "travel"], default: "shopping" },
+      product: { type: "string" }, destination: { type: "string" }, origin: { type: "string" },
+      dates: { type: "string" }, checkIn: { type: "string", description: "YYYY-MM-DD" },
+      checkOut: { type: "string", description: "YYYY-MM-DD" },
+      departDate: { type: "string", description: "YYYY-MM-DD" },
+      returnDate: { type: "string", description: "YYYY-MM-DD" },
+      budget: { type: ["string", "number"] }, currency: { type: "string" },
+      travellers: { type: "number" }, travelers: { type: "number" },
+      preferences: { type: "string" }, outputPath: { type: "string", description: "Paid: deals plan .md path inside workspace" },
+      alertsPath: { type: "string", description: "Paid: price-alert tracker .json path (default: derived from outputPath)" } },
+      required: ["category"] } },
+  { name: "darkai_everyday_task", description: "[Demo $10/1 day watermarked preview, no write / Paid $100/month full + optional plan write] Everyday Life Automation for normal daily tasks: home_family, money, health, education, work_business, travel, shopping, communication, documents, legal_admin, entertainment, personal. Returns a step plan, ready template/prompt, access/permission needed, approval step before sending/booking/paying/submitting, and expected output. Physical presence, government/bank OTP/KYC and medical/legal/financial decisions remain with the user/professionals.",
+    inputSchema: { type: "object", properties: {
+      category: { type: "string", enum: Object.keys(EVERYDAY_CATEGORIES), default: "personal" },
+      task: { type: "string" }, details: { type: "string" },
+      outputPath: { type: "string", description: "Paid: everyday task plan .md path inside workspace" } },
+      required: ["category", "task"] } }
 ];
 
 function textResult(text, isError) {
@@ -917,6 +1542,27 @@ async function statusObject() {
         setup: "Set ANTHROPIC_API_KEY + DARKAI_CLOUD_PROVIDER=anthropic in MCP client env, restart client" },
       costExample: "100K input + 10K output ≈ Astra $1.20, Sonnet $0.30 (paid to provider on BYOK)",
       configuredProvider: CONFIG.cloudProvider || null, configuredModel: CONFIG.cloudModel || null
+    },
+    oneStopFeatures: {
+      note: "Demo $10/1 day/no refund: watermarked preview/in-app only, no downloads/file writes, no live flagship/image/video APIs. Paid $100/month: full tools/downloads/file writes (workspace + DARKAI_ALLOW_WRITE=1); live image/video/flagship via BYOK provider keys (OPENAI_API_KEY/ANTHROPIC_API_KEY etc., provider bills separately) or local ffmpeg/Stable Diffusion/Ollama. Integrations need keys/OAuth/webhooks/permissions. Exam camera proctoring needs consent + backend (future), not cheat-proof. Personal Assistant/Appointments/Deals: actual booking, sending or paying only via a connected service/API/OAuth with user approval, never claimed booked/sent/paid without provider confirmation; deals contain no fabricated live prices/availability and the live cheapest price needs a live search/API/backend/browser check at booking time. Access is per service with approvals before send/book/pay/delete, an audit log, and privacy (share only what a task needs).",
+      codeStudio: "darkai_code_studio — " + CODE_LANGUAGES.join(", "),
+      reports: "darkai_create_report", presentations: "darkai_create_presentation (HTML deck; native PPTX needs backend/library)",
+      imageStudio: "darkai_image_studio (prompt/config; live Paid+key only)",
+      videoStudio: "darkai_create_video_plan (script/storyboard/SRT/ffmpeg; live provider BYOK)",
+      integrationsHub: "darkai_integration_config — " + Object.keys(INTEGRATIONS).join(", "),
+      examCenter: "darkai_create_exam + darkai_grade_exam",
+      personalAssistant: "darkai_plan_day (day plan, to-do, reminders, email/message drafts; drafts not sent without connected account + approval)",
+      appointments: "darkai_create_appointment (doctor/salon/service/other booking request, call script, draft, calendar .ics, confirmation checklist; NOT booked until provider confirms)",
+      dealsFinder: "darkai_find_deals (shopping/hotel/flight search plan, deep-link searches, comparison table, total-cost checklist, price-alert tracker; no fabricated live prices)",
+      travelPlanner: "darkai_find_deals category=travel (flight + hotel search links + itinerary skeleton)",
+      everydayLifeAutomation: {
+        tool: "darkai_everyday_task",
+        note: "Step plan + ready template/prompt + access/permission needed + approval before sending/booking/paying/submitting. Physical presence, government/bank OTP/KYC/biometrics and medical/legal/financial decisions remain with the user and qualified professionals; money/health/legal output carries disclaimers and is not professional advice.",
+        categories: Object.keys(EVERYDAY_CATEGORIES).reduce((acc, k) => {
+          acc[k] = EVERYDAY_CATEGORIES[k].examples; return acc;
+        }, {})
+      },
+      tools: TOOLS.map((t) => t.name)
     },
     workspace: CONFIG.workspace || null, allowWrite: CONFIG.allowWrite,
     stateDir: CONFIG.stateDir, memories: state.memories.length,
@@ -1015,6 +1661,108 @@ async function callTool(name, args) {
       const written = writeWorkspaceFile(args.path, args.content);
       return textResult("Written: " + written);
     }
+
+    case "darkai_code_studio":
+      return exportResult("Code Studio", buildCodeStudio(args), args.outputPath);
+    case "darkai_create_report":
+      return exportResult("Report", buildReport(args), args.outputPath);
+    case "darkai_create_presentation": {
+      const p = buildPresentation(args);
+      const body = "# Presentation outline: " + String(args.topic || "") + "\n\n" + p.outline +
+        "\n\nHonest note: this is an HTML deck (opens in any browser, arrow-key navigation, speaker notes on each slide). Native PPTX export needs a backend/library and is not faked here.\n\n## HTML deck\n" + p.deck;
+      if (!isDemo && args.outputPath) {
+        const written = writeWorkspaceFile(args.outputPath, p.deck);
+        return textResult("Presentation HTML deck written to " + written + "\n\n" + body);
+      }
+      return exportResult("Presentation", body, null);
+    }
+    case "darkai_image_studio": {
+      const img = buildImageStudio(args);
+      if (args.live) {
+        if (isDemo) return textResult("## 🔒 Live image generation is Full Paid only\n\nDemo ($10/1 day/no refund) has no live image/video APIs and no downloads. Paid + your OPENAI_API_KEY (BYOK, provider bills you) enables live image create/edit.\n\n" + img.text, true);
+        if (!CONFIG.openaiApiKey) return textResult("⚠ Live image generation needs your provider key: set OPENAI_API_KEY in the MCP client env (Paid BYOK, provider bills you separately), restart the client. No fake image was generated.\n\n" + img.text, true);
+        try {
+          const res = await fetchWithTimeout("https://api.openai.com/v1/images/generations", {
+            method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + CONFIG.openaiApiKey },
+            body: JSON.stringify({ model: img.config.model, prompt: img.config.prompt, size: img.config.size, n: 1 })
+          }, Math.max(CONFIG.timeoutMs, 120000));
+          const data = await res.json().catch(() => ({}));
+          const item = data && Array.isArray(data.data) && data.data[0];
+          if (res.ok && item && (item.url || item.b64_json)) {
+            return textResult(img.text + "\n\n## Live result (your OpenAI key)\n" +
+              (item.url ? "Image URL: " + item.url : "Image returned as base64 (" + item.b64_json.length + " chars) by the provider; save it via your client/backend — not printed in full here."));
+          }
+          return textResult("⚠ OpenAI Images HTTP " + res.status + " — check OPENAI_API_KEY, billing/credits, model access and prompt policy. No fake image was generated.\n\n" + img.text, true);
+        } catch (e) { return textResult("⚠ Could not reach OpenAI Images API: " + e.message + ". No fake image was generated.\n\n" + img.text, true); }
+      }
+      return exportResult("Image Studio prompt/config", img.text, args.outputPath);
+    }
+    case "darkai_create_video_plan": {
+      const v = buildVideoPlan(args);
+      if (!isDemo && args.outputPath) {
+        const written = writeWorkspaceFile(args.outputPath, v.text);
+        const srtPath = String(args.outputPath).replace(/\.[^.]+$/, "") + ".srt";
+        const writtenSrt = writeWorkspaceFile(srtPath, v.srt);
+        return textResult("Video plan written to " + written + " and captions to " + writtenSrt + "\n\n" + v.text);
+      }
+      return exportResult("Video plan", v.text, isDemo ? args.outputPath : null);
+    }
+    case "darkai_integration_config":
+      return exportResult("Integration config", buildIntegration(args), args.outputPath);
+    case "darkai_create_exam": {
+      const ex = buildExam(args);
+      if (isDemo) return textResult(demoPreview(ex.examText + "\n(Answer key is separate and teacher-only; Demo preview only, no file writes.)" +
+        (args.outputPath ? "\n\n[Demo: file NOT written to " + args.outputPath + " — file writes are Full Paid only.]" : "")));
+      if (args.outputPath) {
+        const written = writeWorkspaceFile(args.outputPath, ex.examText);
+        const keyPath = args.answerKeyPath || String(args.outputPath).replace(/\.[^.]+$/, "") + "-answer-key.md";
+        const writtenKey = writeWorkspaceFile(keyPath, ex.keyText);
+        return textResult("Exam written to " + written + "; answer key (teacher only) written to " + writtenKey +
+          "\n\n" + ex.examText + "\n\n---\n" + ex.keyText);
+      }
+      return textResult(ex.examText + "\n\n---\n" + ex.keyText);
+    }
+    case "darkai_grade_exam":
+      return exportResult("Exam result", gradeExam(args), args.outputPath);
+    case "darkai_plan_day":
+      return exportResult("Day plan", buildDayPlan(args), args.outputPath);
+    case "darkai_create_appointment": {
+      const appt = buildAppointment(args);
+      if (isDemo) return textResult(demoPreview(appt.text) +
+        (args.outputPath ? "\n\n[Demo: file NOT written to " + args.outputPath + " — file writes are Full Paid only.]" : ""));
+      if (args.outputPath) {
+        const written = writeWorkspaceFile(args.outputPath, appt.text);
+        const icsPath = args.icsPath || String(args.outputPath).replace(/\.[^.]+$/, "") + ".ics";
+        const writtenIcs = writeWorkspaceFile(icsPath, appt.ics);
+        return textResult("Appointment booking request written to " + written +
+          "; calendar .ics written to " + writtenIcs + " (NOT booked until the provider confirms)\n\n" + appt.text);
+      }
+      if (args.icsPath) {
+        const writtenIcs = writeWorkspaceFile(args.icsPath, appt.ics);
+        return textResult("Calendar .ics written to " + writtenIcs +
+          " (NOT booked until the provider confirms)\n\n" + appt.text);
+      }
+      return textResult(appt.text);
+    }
+    case "darkai_find_deals": {
+      const deals = buildDeals(args);
+      if (isDemo) return textResult(demoPreview(deals.text) +
+        (args.outputPath ? "\n\n[Demo: file NOT written to " + args.outputPath + " — file writes are Full Paid only.]" : ""));
+      if (args.outputPath) {
+        const written = writeWorkspaceFile(args.outputPath, deals.text);
+        const alertsPath = args.alertsPath || String(args.outputPath).replace(/\.[^.]+$/, "") + "-alerts.json";
+        const writtenAlerts = writeWorkspaceFile(alertsPath, JSON.stringify(deals.alertTracker, null, 2) + "\n");
+        return textResult("Deals search plan written to " + written +
+          "; price-alert tracker written to " + writtenAlerts + "\n\n" + deals.text);
+      }
+      if (args.alertsPath) {
+        const writtenAlerts = writeWorkspaceFile(args.alertsPath, JSON.stringify(deals.alertTracker, null, 2) + "\n");
+        return textResult("Price-alert tracker written to " + writtenAlerts + "\n\n" + deals.text);
+      }
+      return textResult(deals.text);
+    }
+    case "darkai_everyday_task":
+      return exportResult("Everyday task plan", buildEverydayTask(args), args.outputPath);
     default:
       return null; // unknown tool -> JSON-RPC error by caller
   }

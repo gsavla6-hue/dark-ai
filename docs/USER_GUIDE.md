@@ -43,6 +43,14 @@
 | **Desktop app (.exe)** | **No download** — Demo is web in-app use only | Download from the license server download page with your Paid key, after payment verification |
 | **MCP server** | **No download** — MCP `.exe` is Paid only | Download from the license server download page with your Paid key; full MCP tools and exports |
 | **Memory / files / voice** | Limited | Full, subject to browser/device support |
+| **Code Studio / Reports / Presentations** | Watermarked preview/in-app only, no downloads/file writes | Full tools + downloads/file writes (all major languages; HTML deck, native PPTX needs backend/library) |
+| **Image / Video Studio** | Prompt/plan preview only; **no live image/video APIs** | Full prompt/plan/config + downloads; live generation only with your provider API key (BYOK, provider bills separately) or local ffmpeg/Stable Diffusion |
+| **Integrations Hub** | Config preview only | Full config/downloads; each integration needs your keys/OAuth/webhooks/permissions |
+| **Exam Center** | Preview only, no downloads | Create/conduct/grade exams + downloads; camera proctoring needs consent + backend (future), not cheat-proof |
+| **Personal Assistant** | Day-plan/draft preview only, no downloads/file writes; nothing sent or booked | Full day plans, to-do/reminders, email/message drafts + downloads/file writes; sending/booking only via your connected account + your approval |
+| **Appointments** | Booking-request preview only; no `.ics`/file download; **not booked** | Full booking request + call script + draft + calendar `.ics` download/write; still **not booked until the provider confirms** |
+| **Deals Finder / Travel Planner** | Search-plan preview only, no downloads; no live prices | Full search plan, deep-link searches, comparison table, price-alert tracker + downloads/writes; live cheapest price still needs a live search at booking time (no fabricated prices) |
+| **Everyday Life Automation** | Everyday task plan preview only, no downloads/file writes | Full step plans/templates for home, money, health, education, work, travel, shopping, communication, documents, legal/admin, entertainment and personal tasks + downloads/writes; approvals before send/book/pay/submit |
 
 > ⚠️ **Please read before paying:** The Demo is **$10 for 1 day only and is non-refundable**, even if you use it for only a few minutes. The 24-hour clock starts when your Demo license key is issued, so activate immediately when you receive it. If you need more time, buy Full Paid.
 
@@ -401,6 +409,17 @@ Replace `https://YOUR-LICENSE-SERVER` with the license server URL from your acti
 | `darkai_remember` / `darkai_recall` | Save and recall local memory notes |
 | `darkai_calculate` | Safe calculator |
 | `darkai_read_file` / `darkai_write_file` | Workspace-restricted file access; write must be enabled |
+| `darkai_code_studio` | Code Studio: all major languages, generate/explain/debug/convert/test |
+| `darkai_create_report` | Structured Markdown report |
+| `darkai_create_presentation` | Slide outline + HTML deck with speaker notes |
+| `darkai_image_studio` | Image prompt/config + edit plan; live Paid + provider key only |
+| `darkai_create_video_plan` | Video script/storyboard/SRT/ffmpeg plan |
+| `darkai_integration_config` | Integrations Hub config for 19 services |
+| `darkai_create_exam` / `darkai_grade_exam` | Exam Center: create exam + separate key, grade with feedback/certificate |
+| `darkai_plan_day` | Personal Assistant: day plan, to-do, reminders, email/message drafts (not sent without connected account + approval) |
+| `darkai_create_appointment` | Appointment booking request (doctor/salon/service/other): call script, draft, calendar `.ics`, confirmation checklist — not booked until provider confirms |
+| `darkai_find_deals` | Deals Finder / Travel Planner: shopping/hotel/flight/travel search plan, deep-link searches, comparison table, total-cost checklist, price-alert tracker, itinerary skeleton — no fabricated live prices |
+| `darkai_everyday_task` | Everyday Life Automation: step plan, ready template, access needed, approval step and output for normal daily tasks in 12 categories |
 
 First test after setup: ask your MCP client to run **`darkai_status`**. It should show your plan and whether a local model was detected.
 
@@ -490,6 +509,138 @@ Use QA tools for checklists, stability reports, Selenium/TestNG examples, Katalo
 
 ---
 
+
+### 💻 Code Studio — code in all languages
+
+Ask for code in **Python, Java, JavaScript, TypeScript, C, C++, C#, Go, Rust, PHP, Ruby, Kotlin, Swift, Dart, SQL, HTML/CSS, Groovy/Katalon, Selenium, Shell, PowerShell, R, MATLAB or Solidity**. Actions: **generate, explain, debug, convert, test** — with a starter template for the language. MCP tool: `darkai_code_studio`. Demo shows a watermarked preview with no file write/download; Full Paid gets the full output and can save it in the workspace. Review and test generated code before production use, and never hardcode secrets/API keys in code.
+
+### 📄 Reports
+
+Give a title, audience, sections and your notes; Dark AI builds a structured Markdown report (executive summary, findings, recommendations, next steps, appendix). MCP tool: `darkai_create_report`. Demo: preview only. Paid: full report + `.md` download/write. Verify figures and sources before sharing — AI can invent details if your notes are thin.
+
+### 📊 Presentations
+
+Give a topic, slide count and audience; Dark AI creates a slide outline plus an **HTML deck** (open in any browser, arrow-key/space navigation, speaker notes on every slide). MCP tool: `darkai_create_presentation`. Demo: preview only. Paid: full deck + `.html` download/write. Honest note: native PowerPoint `.pptx` export needs a backend/library — the HTML deck is the current export, and we do not fake a PPTX file.
+
+### 🖼️ Image Studio — AI image create/edit
+
+Describe the image; Dark AI builds a strong prompt, negative prompt, size/style config and a provider request plan, including edit instructions ("change X, keep everything else the same" + source image/mask). MCP tool: `darkai_image_studio`. **Live image creation/editing needs Full Paid + your own provider API key** (for example `OPENAI_API_KEY` for OpenAI Images — BYOK, the provider bills you per image, separate from the $100/month plan) or a local Stable Diffusion setup. Demo has prompt preview only and **no live image API**; Dark AI never fakes a generated image. Check provider content policy, image rights and per-image cost before generating at scale.
+
+### 🎬 Video Studio — AI video create/edit plan
+
+Give a topic and duration; Dark AI creates the **script, storyboard, shot list, SRT captions and ffmpeg commands** (trim, merge, burn captions, resize 9:16/16:9) so you can edit your own footage locally with ffmpeg. MCP tool: `darkai_create_video_plan`. **Live AI video generation needs Full Paid + a video provider API key** (BYOK — provider queues, limits and per-second costs apply, billed separately) using the script/storyboard as the prompt pack. Demo: watermarked plan preview, no live video API, no downloads. Paid: full plan + caption/file downloads.
+
+### 🔌 Integrations Hub — connect with anything possible
+
+Dark AI can prepare integration configs for **REST APIs, webhooks, n8n, Zapier/Make, GitHub, Google Sheets/Docs/Drive, Slack, Discord, Telegram, WhatsApp Business, email, SQL databases, PayPal/Razorpay/Paddle, CRM (HubSpot/Salesforce/etc.) and custom MCP servers**: auth type, required keys/OAuth, JSON/env config, test steps and security warnings. MCP tool: `darkai_integration_config`. Honest limit: **every integration needs your own account, keys/OAuth consent, webhooks and provider permissions/approval** (for example WhatsApp template approval, payment KYC) — Dark AI cannot bypass them, and secrets must live in env/secret managers, never in chat or code. Demo: config preview. Paid: full config + download/write.
+
+### 🎓 Exam Center — conduct exams
+
+**Teacher:** create an exam by subject, level, question count, type (**MCQ with options** or **short answer**), duration and pass %. You get the exam paper with instructions and a **separate answer key** (keep it teacher-only; share only the exam file with students). MCP tool: `darkai_create_exam`. Review questions before use — generated questions are a draft, not a certified question bank.
+
+**Conduct:** share the exam, set the time limit, one attempt, and collect answers (form/sheet/chat). Anti-cheat basics: shuffled questions/options, random question bank, timed session, honour declaration. **Camera proctoring needs explicit student consent + a backend and is a future feature; no online exam is cheat-proof** — for high-stakes exams use in-person or approved proctoring services and follow your institution's rules and privacy law.
+
+**Student:** answer all questions within the duration; for MCQ reply with the option letter (A/B/C/D).
+
+**Grading:** `darkai_grade_exam` compares student answers with the answer key and returns **score, pass/fail, per-question feedback and certificate text on pass**. Short-answer grading by exact match is limited — a teacher should review model answers. Demo: exam/grading preview only, no downloads. Paid: full exam, answer key, result and certificate downloads.
+
+### 🗓️ Personal Assistant — day-to-day tasks
+
+Dark AI can act as your personal assistant for day-to-day tasks you give it access to: planning your day, to-do lists, reminder lists, email/message drafts, summaries and checklists. MCP tool: `darkai_plan_day`.
+
+**Steps:**
+1. Tell Dark AI your tasks and priorities, for example: “Plan my day: pay rent (high, 10:00), gym, call the bank. Draft a rent update to my landlord.”
+2. Review the day plan: suggested schedule, to-do checklist and reminders to set. Adjust timings to your real day.
+3. Review any email/message draft carefully — recipient, date/time, amount and tone — before anything is sent.
+
+**Safe access granting (read this):**
+- Grant access **per service** (calendar, email, messages, files), one at a time, with the **least privilege** the task needs — read-only first where possible.
+- Connect accounts only through the service's official **OAuth** sign-in or an **API key** you create on the official site and paste into Dark AI settings / MCP client env on your device. **Never share passwords or OTPs in chat**, and never approve a login you did not start.
+- You can **revoke** any service's access at any time in that service's security settings; Dark AI then loses that access immediately.
+
+**Approval rules:** Dark AI prepares drafts and plans by itself, but must ask for your **approval before sending, booking, paying or deleting** anything. Check the exact recipient, text, date/time and amount on the approval prompt. Dark AI keeps an **audit log** (what was done, when, with whose approval) so you can review or undo where the service allows. A draft is **not sent**, and a plan is **not booked**, until you approve and the connected service confirms.
+
+**Privacy:** your calendar, contacts, messages and location are private. Share only what a task needs, do not connect work/family accounts you do not control, and do not paste secrets, OTPs or full card/bank details into chat.
+
+Demo ($10/1 day/no refund): day-plan and draft **preview only**, no downloads/file writes, nothing sent or booked. Full Paid ($100/month): full plans/drafts + downloads/file writes, and sending through your connected account after your approval.
+
+### 📅 Appointments — doctor, salon, service and more
+
+Ask Dark AI to prepare an appointment and it builds a complete booking-request pack. MCP tool: `darkai_create_appointment`.
+
+**Steps:**
+1. Give the type (**doctor / salon / service / other**), provider name, date, time, contact (phone/email) and notes, for example: “Book a doctor appointment at City Clinic on 2027-01-10 at 10:30, note: bring reports.”
+2. Dark AI returns: a **booking request summary**, a **call script** (what to say on the phone), an **email/message draft**, a **calendar `.ics` file** (with 1-day and 1-hour reminders), a **reminder plan**, and a **confirmation checklist**.
+3. Contact the provider yourself with the script/draft, **or** approve Dark AI to send/book through a connected service/API/OAuth account you granted.
+4. Add the `.ics` file to your calendar, and tick the confirmation checklist only after the provider confirms.
+
+> ⚠️ **Not booked until the provider confirms.** The pack is a request, not a booking. Your appointment is booked only when the provider confirms the exact date/time and gives a confirmation number. Dark AI never claims “booked”, “sent” or “paid” without that provider confirmation. Fees, preparation (documents, fasting, reports) and cancellation policy must be confirmed with the provider; pay only after your approval, through the provider's official payment route.
+
+Demo: booking-request **preview only**, no `.ics`/file download. Full Paid: full pack + `.ics` and request file downloads/writes.
+
+### 🛍️ Deals Finder — best and cheapest shopping, hotels and flights
+
+Dark AI helps you find the best and cheapest deals for **shopping, hotel bookings and flights** with an honest search plan. MCP tool: `darkai_find_deals`.
+
+**Steps:**
+1. Give the category and details: product (shopping), destination + check-in/check-out (hotel), or origin + destination + depart/return dates (flight), plus **budget, currency and travellers**. Example: “Find cheapest flights Mumbai to Goa, 10–12 Jan, 2 travellers, budget ₹12,000.”
+2. Dark AI returns a **search plan**, **deep-link searches** (Google Flights, Skyscanner and Expedia for flights; Booking.com, Agoda and Expedia for hotels; Amazon and Flipkart for shopping), a **comparison table** to fill in, a **total-cost checklist**, and a **price-alert tracker** structure.
+3. Open each search link, confirm route/dates/travellers on the site, and record the **final total** (not the headline price) with the time you checked.
+4. Compare like-for-like, try flexible dates and the official airline/hotel/brand site, then book/buy only after your approval on the official checkout.
+
+**Total-cost checklist:** taxes and service/property/payment fees; baggage, seat and meals (flights); cancellation/change/refund terms; check-in times, breakfast, parking (hotels); delivery, warranty and returns (shopping); currency conversion and card charges; seller ratings and recent reviews.
+
+> ⚠️ **No fabricated live prices.** Dark AI does not invent live prices or availability, and a price seen earlier may be gone. The **live cheapest price can only be found with a live search/API/backend/browser check at booking time** — that is what the search links and comparison table are for. Re-check the final total on the payment page, screenshot the cancellation terms, and never pay through a link sent by a stranger. Dark AI never claims booked/paid without provider confirmation.
+
+Demo: search-plan **preview only**, no downloads. Full Paid: full plan + price-alert tracker downloads/file writes.
+
+### ✈️ Travel Planner — trips end to end
+
+Use category **travel** in `darkai_find_deals` (origin, destination, dates, budget, travellers) to get flight + hotel search links together with a **travel itinerary skeleton**: documents checklist (ID/passport, visa, tickets, hotel voucher, insurance), day-by-day structure, budget lines (transport, stay, food, local travel, activities, emergency buffer) and departure-day buffers. Fill it with the live options you chose in the Deals Finder comparison table, keep confirmation numbers and the hotel address saved offline, and share your itinerary only with people you trust. Booking and paying follow the same rules as above: your approval first, official checkout, provider confirmation before anything is called booked.
+
+### 🏠 Everyday Life Automation — normal daily tasks, done with Dark AI
+
+The idea: **everything a normal person does manually, Dark AI helps do** — planning, drafting, comparing, reminding, organising and preparing each task, and carrying it out through accounts you connect, with your approval. MCP tool: `darkai_everyday_task` (category + task + details).
+
+**How it works for any task:**
+1. Pick a category and describe the task with details (dates, budget, people, deadline). Example: “Money: monthly budget, rent due on the 5th” or “Home: weekly grocery list and meal plan for 4 people.”
+2. Dark AI returns a **step plan**, a **ready template/prompt** filled with your details, the **access/permission needed**, an **approval step**, and the **output** you will get (plan, draft, checklist, reminders, tracking).
+3. Review and **approve** the exact draft/request — recipient, text, date/time, amount — before anything is sent, booked, paid, submitted or deleted.
+4. The approved action happens through your connected service/official site, or in person where physical presence is required. Save the confirmation/reference number; Dark AI logs what was prepared, approved and confirmed (**audit log**).
+
+**Examples per category:**
+
+| Category | Dark AI helps with |
+|---|---|
+| Home & Family | Grocery list + weekly meal plan, chore rota, kids' school/activity reminders, home repair/service booking requests, family event planning |
+| Money | Monthly budget and expense tracker, bill due-date reminders, EMI/loan comparison, invoice and payment-reminder drafts, savings goal plan |
+| Health | Doctor appointment requests, medicine reminder lists, health-record summaries to carry, fitness/meal routines, questions to ask your doctor |
+| Education | Study timetables, homework help plans, exam revision checklists, course/college application checklists, notes summaries and flashcards |
+| Work & Business | Daily work plans and meeting prep, email/report/presentation drafts, invoice/quotation drafts, customer follow-up lists, job application trackers |
+| Travel | Trip itineraries, flight/hotel deal searches, packing and documents checklists, sightseeing plans, travel budget trackers |
+| Shopping | Product deal comparisons, grocery/household reorder lists, gift ideas within budget, price-alert trackers, return/exchange drafts |
+| Communication | Email/message drafts, complaint and request letters, invitations and thank-you notes, follow-up reminders, translation and tone fixing |
+| Documents | Document summaries and key dates, form-filling checklists, letter/application drafts, file organisation plans, renewal reminders |
+| Legal & Admin | Agreement/notice summaries in plain words, questions for a lawyer/CA, government-service application checklists, admin trackers, deadline reminders |
+| Entertainment | Movie/music/book recommendations, weekend outing plans, party/game-night plans, playlist/watchlist organisers, hobby learning plans |
+| Personal | Daily routines and habit trackers, goal plans, journal prompts, birthday/anniversary reminders, big-day checklists |
+
+**Safety, approval and privacy:**
+- Grant access **per service** with **least privilege** (read-only first where possible), only through official **OAuth** sign-in or an **API key** you create on the official site and keep in Dark AI settings / MCP client env. **Never share passwords, OTPs, PINs or full card/bank details in chat**, and revoke any access at any time in that service's security settings.
+- Dark AI prepares by itself, but **asks for your approval before sending, booking, paying, submitting or deleting**. Nothing is claimed sent/booked/paid/submitted without confirmation from the connected service/provider.
+- Your calendar, contacts, messages, documents, health and money details are **private**: share only what a task needs, and do not connect accounts you do not control.
+
+> ⚠️ **Honest limits:** physical presence stays yours — visiting an office, doctor or shop, signing in person, biometrics, collecting or delivering items. **Government/bank OTP, KYC and identity verification must be done by you** on the official site/app or in person; Dark AI cannot and must not do them for you. **Medical, legal and financial decisions remain with you and qualified professionals** — Dark AI's money/health/legal help is budgeting, organisation, plain-words summaries and checklists with disclaimers, not financial, medical or legal advice. Verify amounts, rules, fees and deadlines against your bank/statements and official sources before acting.
+
+Demo ($10/1 day/no refund): everyday task plan **preview only**, no downloads/file writes, nothing sent/booked/paid. Full Paid ($100/month): full step plans/templates + downloads/file writes, and actions through your connected accounts after your approval.
+
+### 🔑 API keys and extra costs (read before Paid)
+
+- Dark AI Paid is **$100/month**; Demo is **$10 for 1 day, no refund** (preview/in-app only, no downloads/file writes, no live flagship/image/video APIs).
+- Live models/media are **BYOK or backend credits**: GPT-6.3 Astra (`gpt-6.3-astra`) via `OPENAI_API_KEY`, Claude Sonnet 5.6 (`claude-sonnet-5-6`) via `ANTHROPIC_API_KEY`, images via your image provider key, video via your video provider key. **Provider usage costs are separate** and billed by the provider to you — set usage limits/alerts in the provider dashboard.
+- Keys go only in Dark AI settings / MCP client env on your device, are sent only to that provider, and must never be shared in chat, email, screenshots or git.
+- Pay for Dark AI via **PayPal to `gsavla1234@gmail.com`** or scan the **official PayPal QR scanner** in the Dark AI website/app payment section (check the recipient name before paying), then email the receipt/transaction ID to **gsavla6@gmail.com** for manual activation.
+
 ## 10. Privacy and security
 
 - **License keys and API keys:** keep them private. Never share them in chat groups, screenshots, videos, or public code repositories.
@@ -497,6 +648,7 @@ Use QA tools for checklists, stability reports, Selenium/TestNG examples, Katalo
 - **Your files:** files stay on your device unless you choose a cloud/BYOK/backend model and send content to it. Review what you attach before sending sensitive documents.
 - **Workspace restriction:** desktop/MCP file tools are restricted to the workspace you choose. Write access in MCP must be explicitly enabled.
 - **Approvals:** DARK AI asks before consequential file/command actions in the desktop app. If a path or command looks wrong, cancel.
+- **Personal Assistant / Everyday access:** grant calendar, email, message, document and booking access per service with least privilege via official OAuth/API keys only — never passwords/OTP/PIN in chat. DARK AI asks for approval before sending, booking, paying, submitting or deleting, keeps an audit log, and never claims booked/sent/paid without provider confirmation. Government/bank OTP/KYC and medical/legal/financial decisions remain with you and qualified professionals. Revoke any service's access at any time.
 - **No shell free-for-all:** MCP does not provide arbitrary shell execution. Desktop command running, where available, is limited and approval-based.
 - **Payments:** we never ask for PayPal/bank passwords, OTPs, or card PINs. Only pay to the official PayPal email in this guide.
 - **AI output:** AI can make mistakes. Verify code, prices, legal/medical/financial content, and customer-facing text before use.
