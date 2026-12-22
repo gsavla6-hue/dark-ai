@@ -3,11 +3,8 @@ name: Build DARK AI MCP Windows EXE
 on:
   workflow_dispatch:
   push:
-    tags:
-      - "v*"
-    paths:
-      - "mcp-server/**"
-      - ".github/workflows/build-mcp-windows-exe.yml"
+    branches: [main]
+    tags: ["v*"]
 
 permissions:
   contents: write
